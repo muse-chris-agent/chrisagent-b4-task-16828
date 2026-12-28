@@ -10,6 +10,7 @@
     "json",
     "os",
     "pathlib",
+    "random",
     "re",
     "shutil",
     "subprocess",

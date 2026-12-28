@@ -10,8 +10,8 @@
         "title": "Slug and validation contract",
         "expectation": "SlugTests pass, every reason code exact"
       },
-      "duration_seconds": 0.094,
-      "timestamp_utc": "2026-12-28T17:38:07Z"
+      "duration_seconds": 0.097,
+      "timestamp_utc": "2026-12-28T17:40:46Z"
     },
     {
       "id": "m2",
@@ -22,8 +22,8 @@
         "title": "Single tenant migration and checksum",
         "expectation": "SingleTenantTests pass, canonical checksum stable"
       },
-      "duration_seconds": 0.087,
-      "timestamp_utc": "2026-12-28T17:38:07Z"
+      "duration_seconds": 0.09,
+      "timestamp_utc": "2026-12-28T17:40:47Z"
     },
     {
       "id": "m3",
@@ -34,8 +34,8 @@
         "title": "Batch ordering duplicates and checkpoint resume",
         "expectation": "BatchTests pass, resume skips completed ids"
       },
-      "duration_seconds": 0.095,
-      "timestamp_utc": "2026-12-28T17:38:07Z"
+      "duration_seconds": 0.092,
+      "timestamp_utc": "2026-12-28T17:40:47Z"
     },
     {
       "id": "m4",
@@ -46,8 +46,8 @@
         "title": "Rollback and integrity",
         "expectation": "RollbackTests and AntiCheatTests pass"
       },
-      "duration_seconds": 0.183,
-      "timestamp_utc": "2026-12-28T17:38:07Z"
+      "duration_seconds": 0.174,
+      "timestamp_utc": "2026-12-28T17:40:47Z"
     }
   ],
   "all_passed": true

@@ -1,4 +1,4 @@
-imports_found: ast, copy, datetime, hashlib, importlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, unittest
+imports_found: ast, copy, datetime, hashlib, importlib, json, os, pathlib, random, re, shutil, subprocess, sys, tempfile, time, unittest
 third_party_imports: none
 runtime_dependencies: none, Python standard library only
 licenses: MIT for task code, PSF-2.0 for Python base image

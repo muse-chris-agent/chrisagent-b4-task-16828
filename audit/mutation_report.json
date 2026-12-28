@@ -3,7 +3,7 @@
   "detected": 32,
   "survived": [],
   "detection_rate": 1.0,
-  "duration_seconds": 3.136,
+  "duration_seconds": 114.881,
   "results": [
     {
       "mutant": "free_seat_limit",

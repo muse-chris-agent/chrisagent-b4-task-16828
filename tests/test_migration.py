@@ -332,3 +332,68 @@ class RollbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScaleTests(unittest.TestCase):
+    def test_seed_fleet_exact_outcome(self):
+        seed_path = APP_DIR / "seed.json"
+        if not seed_path.exists():
+            seed_path = ROOT / "workspace" / "verify-tenant-migration" / "seed.json"
+        seed = json.loads(seed_path.read_text(encoding="utf-8"))
+        result = m.migrate_batch(seed, now=NOW)
+        self.assertEqual([r["slug"] for r in result["migrated"]],
+                         ["acme-corp", "beta-labs"])
+        self.assertEqual(result["blocked"],
+                         [{"id": "t-102", "reason": "blocked_suspended"}])
+        self.assertEqual(result["summary"]["total"], 3)
+
+    def test_large_fleet_and_resume_at_scale(self):
+        plans = [("free", 3, 5120), ("pro", 20, 102400),
+                 ("enterprise", 300, 1048576)]
+        fleet = []
+        for i in range(1500):
+            plan, users, storage = plans[i % 3]
+            fleet.append(v1(tenant_id="T-{:04d}".format(i),
+                            name="Tenant {:04d}".format(i), plan=plan,
+                            users=users, storage_mb=storage,
+                            region=["eu-west", "us-east", "ap-south"][i % 3]))
+        first = m.migrate_batch(fleet[:750], now=NOW)
+        resumed = m.migrate_batch(fleet, now=NOW,
+                                  checkpoint=first["checkpoint"])
+        self.assertEqual(first["summary"]["migrated"], 750)
+        self.assertEqual(resumed["summary"]["skipped_checkpoint"], 750)
+        self.assertEqual(resumed["summary"]["migrated"], 750)
+        all_ids = ([r["id"] for r in first["migrated"]]
+                   + [r["id"] for r in resumed["migrated"]])
+        self.assertEqual(len(set(all_ids)), 1500)
+        self.assertEqual(len(resumed["checkpoint"]["completed_ids"]), 1500)
+        ranks = [{"enterprise": 0, "pro": 1, "free": 2}[r["plan"]]
+                 for r in resumed["migrated"]]
+        self.assertEqual(ranks, sorted(ranks))
+
+    def test_mixed_fleet_invariants(self):
+        import random
+        rng = random.Random(16828)
+        records = []
+        for i in range(400):
+            record = v1(tenant_id="T-{:04d}".format(i),
+                        name="Mixed {:04d}".format(i),
+                        plan=rng.choice(["free", "pro", "enterprise", "gold"]),
+                        users=rng.choice([1, 4, 40, 900]),
+                        storage_mb=rng.choice([512, 5120, 102400]),
+                        status=rng.choice(["active", "suspended"]))
+            records.append(record)
+        result = m.migrate_batch(records, now=NOW)
+        summary = result["summary"]
+        self.assertEqual(summary["total"], 400)
+        self.assertEqual(summary["migrated"] + summary["blocked"]
+                         + summary["quarantined"], 400)
+        ids = [r["id"] for r in result["migrated"]]
+        slugs = [r["slug"] for r in result["migrated"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(slugs), len(set(slugs)))
+        for record in result["migrated"]:
+            core = {k: v for k, v in record.items() if k != "migration"}
+            digest = hashlib.sha256(json.dumps(
+                core, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            self.assertEqual(record["migration"]["checksum"], digest)

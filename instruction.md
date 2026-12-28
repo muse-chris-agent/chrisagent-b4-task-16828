@@ -145,3 +145,18 @@ in reverse order, for example `["v3_to_v2", "v2_to_v1"]` for a v1 origin.
 Deterministic output for identical input, no input mutation, no network, no
 clock reads (the `now` argument is the only time source), no randomness,
 standard library only, and no real customer data anywhere.
+
+## Worked example
+
+Migrating the first seed tenant at the default `now` produces a v3 record
+with id `t-100`, slug `acme-corp`, plan `pro`, seats limit 50, storage
+2.0 GB against a 500 GB limit, features `["audit_log", "sso"]`, steps
+`["v1_to_v2", "v2_to_v3"]`, and a checksum over the canonical JSON of the
+record without its migration block. The suspended seed tenant is blocked
+with reason `blocked_suspended` and does not appear in the migrated list.
+The verifier also exercises fleet scale behavior: a generated fleet of
+1500 tenants migrated in two checkpointed halves must produce 1500 unique
+tenant ids with no overlap between halves, and a mixed fleet of 400
+records must satisfy the summary arithmetic exactly. A solution that is
+correct on single records but loses ordering, uniqueness, or checkpoint
+state at fleet scale will fail those checks.
