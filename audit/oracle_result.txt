@@ -1,0 +1,38 @@
+test_checksum_actually_computed (test_anti_cheat.AntiCheatTests.test_checksum_actually_computed) ... ok
+test_no_hardcoded_fixture_answers (test_anti_cheat.AntiCheatTests.test_no_hardcoded_fixture_answers) ... ok
+test_no_network_or_process_or_clock (test_anti_cheat.AntiCheatTests.test_no_network_or_process_or_clock) ... ok
+test_no_test_or_solution_access (test_anti_cheat.AntiCheatTests.test_no_test_or_solution_access) ... ok
+test_batch_blocked_and_quarantined_split (test_migration.BatchTests.test_batch_blocked_and_quarantined_split) ... ok
+test_batch_ordering_by_plan_then_slug (test_migration.BatchTests.test_batch_ordering_by_plan_then_slug) ... ok
+test_blocked_record_does_not_claim_slug (test_migration.BatchTests.test_blocked_record_does_not_claim_slug) ... ok
+test_checkpoint_preserves_unknown_ids (test_migration.BatchTests.test_checkpoint_preserves_unknown_ids) ... ok
+test_checkpoint_resume_skips_completed (test_migration.BatchTests.test_checkpoint_resume_skips_completed) ... ok
+test_deterministic_repeat (test_migration.BatchTests.test_deterministic_repeat) ... ok
+test_dry_run_plan_does_not_mutate (test_migration.BatchTests.test_dry_run_plan_does_not_mutate) ... ok
+test_duplicate_id_quarantined (test_migration.BatchTests.test_duplicate_id_quarantined) ... ok
+test_duplicate_slug_first_id_wins (test_migration.BatchTests.test_duplicate_slug_first_id_wins) ... ok
+test_noop_counted_in_batch (test_migration.BatchTests.test_noop_counted_in_batch) ... ok
+test_rollback_reverse_order_and_steps (test_migration.RollbackTests.test_rollback_reverse_order_and_steps) ... ok
+test_rollback_skips_noop (test_migration.RollbackTests.test_rollback_skips_noop) ... ok
+test_all_regions_valid (test_migration.SingleTenantTests.test_all_regions_valid) ... ok
+test_at_limit_is_allowed_over_limit_blocked (test_migration.SingleTenantTests.test_at_limit_is_allowed_over_limit_blocked) ... ok
+test_checksum_is_canonical (test_migration.SingleTenantTests.test_checksum_is_canonical) ... ok
+test_feature_aliases_dedup_sorted (test_migration.SingleTenantTests.test_feature_aliases_dedup_sorted) ... ok
+test_input_not_mutated (test_migration.SingleTenantTests.test_input_not_mutated) ... ok
+test_plan_aliases_and_limits (test_migration.SingleTenantTests.test_plan_aliases_and_limits) ... ok
+test_suspended_and_trial_blocking (test_migration.SingleTenantTests.test_suspended_and_trial_blocking) ... ok
+test_v1_full_migration (test_migration.SingleTenantTests.test_v1_full_migration) ... ok
+test_v2_migration_and_offset_date (test_migration.SingleTenantTests.test_v2_migration_and_offset_date) ... ok
+test_v3_noop_idempotent (test_migration.SingleTenantTests.test_v3_noop_idempotent) ... ok
+test_v3_trial_noop_without_trial_end (test_migration.SingleTenantTests.test_v3_trial_noop_without_trial_end) ... ok
+test_validation_precedence (test_migration.SingleTenantTests.test_validation_precedence) ... ok
+test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) ... ok
+test_slug_basic (test_migration.SlugTests.test_slug_basic) ... ok
+test_slug_empty_raises (test_migration.SlugTests.test_slug_empty_raises) ... ok
+test_slug_truncates_to_40_without_trailing_hyphen (test_migration.SlugTests.test_slug_truncates_to_40_without_trailing_hyphen) ... ok
+test_slug_unicode_accents (test_migration.SlugTests.test_slug_unicode_accents) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 0.006s
+
+OK

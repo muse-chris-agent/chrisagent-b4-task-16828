@@ -1,0 +1,5 @@
+{
+  "milestone": "m2",
+  "title": "Single tenant migration and checksum",
+  "expectation": "SingleTenantTests pass, canonical checksum stable"
+}

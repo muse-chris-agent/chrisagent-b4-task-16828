@@ -1,0 +1,5 @@
+{
+  "milestone": "m1",
+  "title": "Slug and validation contract",
+  "expectation": "SlugTests pass, every reason code exact"
+}

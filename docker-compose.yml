@@ -1,0 +1,18 @@
+services:
+  solve:
+    build: .
+    network_mode: none
+    volumes:
+      - ./workspace/verify-tenant-migration:/app
+  verifier:
+    image: python:3.12.7-slim-bookworm
+    network_mode: none
+    working_dir: /task
+    volumes:
+      - ./workspace:/task/workspace:ro
+      - ./tests:/task/tests:ro
+      - ./solution:/task/solution:ro
+      - ./audit:/task/audit
+      - ./milestones:/task/milestones
+      - ./checkpoints:/task/checkpoints:ro
+    command: ["bash", "audit/verify_all.sh"]

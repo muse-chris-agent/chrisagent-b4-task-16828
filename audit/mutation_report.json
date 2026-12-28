@@ -1,0 +1,137 @@
+{
+  "total_mutants": 32,
+  "killed": 32,
+  "survived": [],
+  "kill_rate": 1.0,
+  "duration_seconds": 3.214,
+  "results": [
+    {
+      "mutant": "free_seat_limit",
+      "status": "killed"
+    },
+    {
+      "mutant": "pro_storage_limit",
+      "status": "killed"
+    },
+    {
+      "mutant": "enterprise_seat_limit",
+      "status": "killed"
+    },
+    {
+      "mutant": "enterprise_rank",
+      "status": "killed"
+    },
+    {
+      "mutant": "free_rank",
+      "status": "killed"
+    },
+    {
+      "mutant": "slug_max_len",
+      "status": "killed"
+    },
+    {
+      "mutant": "storage_divisor",
+      "status": "killed"
+    },
+    {
+      "mutant": "storage_round_v1",
+      "status": "killed"
+    },
+    {
+      "mutant": "storage_round_v2",
+      "status": "killed"
+    },
+    {
+      "mutant": "audit_feature_map",
+      "status": "killed"
+    },
+    {
+      "mutant": "api_feature_map",
+      "status": "killed"
+    },
+    {
+      "mutant": "custom_domain_map",
+      "status": "killed"
+    },
+    {
+      "mutant": "starter_alias",
+      "status": "killed"
+    },
+    {
+      "mutant": "business_alias",
+      "status": "killed"
+    },
+    {
+      "mutant": "ent_alias",
+      "status": "killed"
+    },
+    {
+      "mutant": "region_allowlist",
+      "status": "killed"
+    },
+    {
+      "mutant": "trial_boundary",
+      "status": "killed"
+    },
+    {
+      "mutant": "seat_quota_boundary",
+      "status": "killed"
+    },
+    {
+      "mutant": "storage_quota_boundary",
+      "status": "killed"
+    },
+    {
+      "mutant": "suspended_block",
+      "status": "killed"
+    },
+    {
+      "mutant": "checksum_separators",
+      "status": "killed"
+    },
+    {
+      "mutant": "checksum_sort_keys",
+      "status": "killed"
+    },
+    {
+      "mutant": "feature_sort_order",
+      "status": "killed"
+    },
+    {
+      "mutant": "duplicate_slug_reason",
+      "status": "killed"
+    },
+    {
+      "mutant": "checkpoint_skip",
+      "status": "killed"
+    },
+    {
+      "mutant": "rollback_order",
+      "status": "killed"
+    },
+    {
+      "mutant": "v1_steps",
+      "status": "killed"
+    },
+    {
+      "mutant": "email_lowercase",
+      "status": "killed"
+    },
+    {
+      "mutant": "noop_steps",
+      "status": "killed"
+    },
+    {
+      "mutant": "bool_seats",
+      "status": "killed"
+    },
+    {
+      "mutant": "unknown_feature",
+      "status": "killed"
+    },
+    {
+      "mutant": "display_collapse",
+      "status": "killed"
+    }
+  ]
+}

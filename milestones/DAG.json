@@ -1,0 +1,6 @@
+{"nodes": [
+  {"id": "m1", "title": "Slug and validation contract", "depends_on": []},
+  {"id": "m2", "title": "Single tenant migration and checksum", "depends_on": ["m1"]},
+  {"id": "m3", "title": "Batch ordering duplicates and checkpoint resume", "depends_on": ["m2"]},
+  {"id": "m4", "title": "Rollback and anti-cheat", "depends_on": ["m3"]}
+]}

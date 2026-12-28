@@ -1,0 +1,35 @@
+{
+  "python": "3.12",
+  "runtime_dependencies": [],
+  "imports_found": [
+    "ast",
+    "copy",
+    "datetime",
+    "hashlib",
+    "importlib",
+    "json",
+    "os",
+    "pathlib",
+    "re",
+    "shutil",
+    "subprocess",
+    "sys",
+    "tempfile",
+    "time",
+    "unittest"
+  ],
+  "third_party_imports": [],
+  "dependencies": [
+    {
+      "name": "python:3.12.7-slim-bookworm (container base)",
+      "license": "PSF-2.0",
+      "spdx": "PSF-2.0"
+    },
+    {
+      "name": "this task code and fixtures",
+      "license": "MIT",
+      "spdx": "MIT"
+    }
+  ],
+  "banned_license_dependencies": []
+}

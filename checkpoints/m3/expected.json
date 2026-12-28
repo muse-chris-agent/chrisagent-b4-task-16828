@@ -1,0 +1,5 @@
+{
+  "milestone": "m3",
+  "title": "Batch ordering duplicates and checkpoint resume",
+  "expectation": "BatchTests pass, resume skips completed ids"
+}
