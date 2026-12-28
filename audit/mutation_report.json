@@ -1,137 +1,137 @@
 {
   "total_mutants": 32,
-  "killed": 32,
+  "detected": 32,
   "survived": [],
-  "kill_rate": 1.0,
-  "duration_seconds": 3.214,
+  "detection_rate": 1.0,
+  "duration_seconds": 3.136,
   "results": [
     {
       "mutant": "free_seat_limit",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "pro_storage_limit",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "enterprise_seat_limit",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "enterprise_rank",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "free_rank",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "slug_max_len",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "storage_divisor",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "storage_round_v1",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "storage_round_v2",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "audit_feature_map",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "api_feature_map",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "custom_domain_map",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "starter_alias",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "business_alias",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "ent_alias",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "region_allowlist",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "trial_boundary",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "seat_quota_boundary",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "storage_quota_boundary",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "suspended_block",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "checksum_separators",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "checksum_sort_keys",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "feature_sort_order",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "duplicate_slug_reason",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "checkpoint_skip",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "rollback_order",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "v1_steps",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "email_lowercase",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "noop_steps",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "bool_seats",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "unknown_feature",
-      "status": "killed"
+      "status": "detected"
     },
     {
       "mutant": "display_collapse",
-      "status": "killed"
+      "status": "detected"
     }
   ]
 }

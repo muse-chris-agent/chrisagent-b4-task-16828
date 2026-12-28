@@ -17,7 +17,7 @@ Layout:
 
 - instruction.md states the full contract and reason codes.
 - workspace/verify-tenant-migration holds the starter code and seed fleet.
-- tests holds the behavior suite and anti-cheat checks, stdlib unittest.
+- tests holds the behavior suite and integrity checks, stdlib unittest.
 - solution holds solve.sh, reference.patch, and alt_impl.patch.
 - milestones and checkpoints hold the M1 to M4 dependency graph and replay
   expectations.

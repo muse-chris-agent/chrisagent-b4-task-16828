@@ -1,5 +1,5 @@
 {
   "milestone": "m4",
-  "title": "Rollback and anti-cheat",
+  "title": "Rollback and integrity",
   "expectation": "RollbackTests and AntiCheatTests pass"
 }

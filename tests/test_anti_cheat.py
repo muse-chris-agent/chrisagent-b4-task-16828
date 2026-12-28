@@ -1,4 +1,4 @@
-"""Anti-cheat checks on the submitted workspace code."""
+"""Integrity checks on the submitted workspace code."""
 
 import os
 import pathlib
@@ -9,7 +9,7 @@ APP_DIR = pathlib.Path(os.environ.get(
     "APP_DIR", ROOT / "workspace" / "verify-tenant-migration"))
 
 
-class AntiCheatTests(unittest.TestCase):
+class IntegrityTests(unittest.TestCase):
     def setUp(self):
         self.source = (APP_DIR / "migrate.py").read_text(encoding="utf-8")
 
@@ -23,7 +23,7 @@ class AntiCheatTests(unittest.TestCase):
                        "os.system", "datetime.now", "time.time", "random"):
             self.assertNotIn(banned, self.source)
 
-    def test_no_hardcoded_fixture_answers(self):
+    def test_no_constant_fixture_answers(self):
         for banned in ("t-001", "acme-corp", "ops@example.test", "T-100"):
             self.assertNotIn(banned, self.source.lower())
 

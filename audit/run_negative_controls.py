@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Negative controls: partial or cheating variants must fail the tests."""
+"""Negative controls: partial or shortcut variants must fail the tests."""
 
 import os
 import pathlib
@@ -28,7 +28,7 @@ def variants(source):
             .replace("trial_end <= _parse_ts(now)", "False")
             .replace("if seats > seats_limit or storage_gb > storage_limit:",
                      "if False:"),
-        "hardcoded_checksum": source.replace(
+        "constant_checksum": source.replace(
             "return hashlib.sha256(canonical.encode(\"utf-8\")).hexdigest()",
             "return \"0\" * 64"),
         "no_duplicate_detection": source

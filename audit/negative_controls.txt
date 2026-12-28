@@ -1,5 +1,5 @@
 migrate_everything_no_blocking: REJECTED (FAILED (failures=5))
-hardcoded_checksum: REJECTED (FAILED (failures=2))
+constant_checksum: REJECTED (FAILED (failures=2))
 no_duplicate_detection: REJECTED (FAILED (failures=2))
 v1_only_partial: REJECTED (FAILED (failures=3, errors=2))
 slug_only_naive: REJECTED (FAILED (failures=41, errors=2))

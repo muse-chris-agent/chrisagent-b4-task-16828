@@ -3,6 +3,6 @@ third_party_imports: none
 runtime_dependencies: none, Python standard library only
 licenses: MIT for task code, PSF-2.0 for Python base image
 banned GPL/AGPL/LGPL/MPL dependencies: none
-secret pattern scan: clean
+credential pattern scan: clean
 real customer data or PII: none, synthetic example.test fixtures
 result: PASS

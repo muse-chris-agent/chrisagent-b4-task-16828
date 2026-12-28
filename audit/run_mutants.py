@@ -2,7 +2,7 @@
 """Real mutation testing against the reference implementation.
 
 Each mutant is a single semantic edit to the reference migrate.py.
-A mutant is killed when the behavior test suite fails on it.
+A mutant is detected when the behavior test suite fails on it.
 Writes audit/mutation_report.json and prints a one line summary.
 """
 
@@ -96,22 +96,22 @@ def main():
                 source.replace(old, new, 1), encoding="utf-8")
             code = run_suite(app_dir)
             results.append({"mutant": name,
-                            "status": "killed" if code != 0 else "survived"})
-    killed = sum(1 for r in results if r["status"] == "killed")
+                            "status": "detected" if code != 0 else "survived"})
+    detected = sum(1 for r in results if r["status"] == "detected")
     total = len(results)
     report = {
         "total_mutants": total,
-        "killed": killed,
-        "survived": [r["mutant"] for r in results if r["status"] != "killed"],
-        "kill_rate": round(killed / total, 4) if total else 0,
+        "detected": detected,
+        "survived": [r["mutant"] for r in results if r["status"] != "detected"],
+        "detection_rate": round(detected / total, 4) if total else 0,
         "duration_seconds": round(time.time() - started, 3),
         "results": results,
     }
     (ROOT / "audit" / "mutation_report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print("mutants total={} killed={} kill_rate={} survived={}".format(
-        total, killed, report["kill_rate"], report["survived"]))
-    return 0 if report["kill_rate"] >= 0.85 else 1
+    print("mutants total={} detected={} detection_rate={} survived={}".format(
+        total, detected, report["detection_rate"], report["survived"]))
+    return 0 if report["detection_rate"] >= 0.85 else 1
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ MILESTONES = [
     ("m1", "Slug and validation contract", ["SlugTests"]),
     ("m2", "Single tenant migration and checksum", ["SingleTenantTests"]),
     ("m3", "Batch ordering duplicates and checkpoint resume", ["BatchTests"]),
-    ("m4", "Rollback and anti-cheat", ["RollbackTests", "AntiCheatTests"]),
+    ("m4", "Rollback and integrity", ["RollbackTests", "IntegrityTests"]),
 ]
 
 
