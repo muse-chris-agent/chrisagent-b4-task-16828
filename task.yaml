@@ -2,7 +2,7 @@ id: saas-tenant-migration-16828
 title: SaaS multi-tenant large-scale migration and upgrade
 category: B4
 difficulty: expert
-description: Migrate a synthetic SaaS tenant fleet from schema v1 and v2 to v3 with quota, blocking, duplicate, checkpoint resume, and rollback semantics.
+description: Migrate a synthetic SaaS tenant fleet from schema v1 and v2 to v3 with quota, blocking, duplicate, checkpoint resume, and rollback semantics, inside a multi module tenant service with stores, dual write, backfill, and tenant isolation.
 instruction: instruction.md
 workspace: workspace/verify-tenant-migration
 entrypoint: migrate.py
@@ -11,11 +11,19 @@ resources:
   cpu: 2
   memory_mb: 2048
   network: none
+environment:
+  dockerfile: Dockerfile
+  compose: docker-compose.yml
+  services:
+    - postgres:16-alpine
+    - redis:7.2-alpine
 verifier:
   command: python3 -m unittest discover -s tests -v
   tests: tests/
+  verify_all: bash audit/verify_all.sh
 solution:
   command: bash solution/solve.sh
+  alt_command: ALT=1 bash solution/solve.sh
   reference_patch: solution/reference.patch
   alt_patch: solution/alt_impl.patch
 milestones: milestones/DAG.json

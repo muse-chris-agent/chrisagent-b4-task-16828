@@ -1,5 +1,19 @@
 {
   "milestone": "m4",
-  "title": "Rollback and integrity",
-  "expectation": "RollbackTests and AntiCheatTests pass"
+  "milestone_id": "m4",
+  "title": "Rollback integrity and fleet scale",
+  "expectation": "rollback inverts steps in reverse order and skips noop; core modules stay offline with no fixture answers; 1500 tenant checkpointed fleet and 400 record mixed fleet hold",
+  "test_classes": [
+    "RollbackTests",
+    "IntegrityTests",
+    "ScaleTests"
+  ],
+  "acceptance": [
+    "rollback inverts steps in reverse order and skips noop",
+    "core modules stay offline with no fixture answers",
+    "1500 tenant checkpointed fleet and 400 record mixed fleet hold"
+  ],
+  "depends_on": [
+    "m3"
+  ]
 }

@@ -1,13 +1,49 @@
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tenants
+      POSTGRES_USER: tenant_app
+      POSTGRES_PASSWORD: tenant_local_dev
+    volumes:
+      - ./workspace/verify-tenant-migration/sql/001_legacy_schema.sql:/docker-entrypoint-initdb.d/001_legacy_schema.sql:ro
+      - ./workspace/verify-tenant-migration/sql/002_v3_schema_rls.sql:/docker-entrypoint-initdb.d/002_v3_schema_rls.sql:ro
+      - ./workspace/verify-tenant-migration/sql/003_dual_write_outbox.sql:/docker-entrypoint-initdb.d/003_dual_write_outbox.sql:ro
+      - ./workspace/verify-tenant-migration/sql/004_seed.sql:/docker-entrypoint-initdb.d/004_seed.sql:ro
+      - tenant_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tenant_app -d tenants"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
   solve:
     build: .
-    network_mode: none
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      TENANT_DATABASE_URL: postgres://tenant_app:tenant_local_dev@db:5432/tenants
+      TENANT_REDIS_URL: redis://cache:6379/0
+      PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - ./workspace/verify-tenant-migration:/app
+      - ./instruction.md:/app/instruction.md:ro
   verifier:
     image: python:3.12.7-slim-bookworm
     network_mode: none
     working_dir: /task
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - ./workspace:/task/workspace:ro
       - ./tests:/task/tests:ro
@@ -15,4 +51,7 @@ services:
       - ./audit:/task/audit
       - ./milestones:/task/milestones
       - ./checkpoints:/task/checkpoints:ro
+      - ./instruction.md:/task/instruction.md:ro
     command: ["bash", "audit/verify_all.sh"]
+volumes:
+  tenant_pgdata:

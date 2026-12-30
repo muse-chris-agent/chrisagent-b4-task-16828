@@ -1,12 +1,24 @@
 # SaaS multi-tenant large-scale migration and upgrade
 
 You are migrating a synthetic SaaS tenant fleet from schema v1 and v2 to
-schema v3. The starter code in `workspace/verify-tenant-migration/migrate.py`
-is a naive first draft. It migrates almost everything, loses information,
-and breaks on real fleet edge cases. Rewrite it so every behavior below
-holds exactly. Work only inside the workspace. Use the Python standard
-library only. Do not read or depend on any test, solution, checkpoint, or
-audit directory; the verifier proves behavior offline with its own fixtures.
+schema v3. The starter workspace holds a small tenant service: the public
+facade `workspace/verify-tenant-migration/migrate.py` delegates to the
+`tenant_service` package, where normalization, validation, the cutover
+gate, reconciliation, stores, dual write, backfill, API, and CLI modules
+share state. The first draft migrates almost everything, loses
+information, and breaks on real fleet edge cases because defects sit in
+the coupling between those modules. Repair the package in place or
+rewrite the facade, so every behavior below holds exactly. Work only
+inside the workspace. Use the Python standard library only. Do not read
+or depend on any test, solution, checkpoint, or audit directory; the
+verifier proves behavior offline with its own fixtures.
+
+The compose stack also provides a real Postgres with the SQL schema, row
+level security policy, dual write outbox, and seed scripts from the
+workspace `sql` directory, plus a cache service. The migration contract
+itself is offline and deterministic; the database is there so the service
+shape around the contract is real, not a requirement to open a connection
+from the migration core.
 
 ## Public API
 

@@ -1,5 +1,17 @@
 {
   "milestone": "m3",
+  "milestone_id": "m3",
   "title": "Batch ordering duplicates and checkpoint resume",
-  "expectation": "BatchTests pass, resume skips completed ids"
+  "expectation": "duplicate id then duplicate slug resolution in id order; plan rank ordering and summary arithmetic exact; checkpoint resume skips completed and preserves unknown ids",
+  "test_classes": [
+    "BatchTests"
+  ],
+  "acceptance": [
+    "duplicate id then duplicate slug resolution in id order",
+    "plan rank ordering and summary arithmetic exact",
+    "checkpoint resume skips completed and preserves unknown ids"
+  ],
+  "depends_on": [
+    "m2"
+  ]
 }

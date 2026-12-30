@@ -1,5 +1,17 @@
 {
   "milestone": "m2",
+  "milestone_id": "m2",
   "title": "Single tenant migration and checksum",
-  "expectation": "SingleTenantTests pass, canonical checksum stable"
+  "expectation": "v1 v2 and v3 records render the exact v3 shape; checksum is canonical JSON sha256; blocking reasons split from validation reasons",
+  "test_classes": [
+    "SingleTenantTests"
+  ],
+  "acceptance": [
+    "v1 v2 and v3 records render the exact v3 shape",
+    "checksum is canonical JSON sha256",
+    "blocking reasons split from validation reasons"
+  ],
+  "depends_on": [
+    "m1"
+  ]
 }

@@ -1,64 +1,58 @@
-"""Naive first draft of the tenant migration. Known to be incomplete."""
+"""Public facade for the tenant migration contract.
+
+The verifier and the service entry points import this module. It loads
+the tenant_service package that sits next to it and re-exports the five
+contract functions, so the implementation can live in focused modules
+while the public surface stays exactly as the instruction states.
+
+Acceptance behaviors are proven offline: a migrated record carries a
+sha256 checksum over its core, blocked and quarantined rows split by
+reason code, duplicates resolve in id order, and checkpoint resume skips
+finished tenants. The starter implementation behind this facade is a
+first draft with known coupled defects in normalization, validation, the
+cutover gate, reconciliation, and batch handling.
+"""
 
 import hashlib
+import pathlib
+import sys
+
+_HERE = str(pathlib.Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from tenant_service.engine import migrate_batch as _migrate_batch
+from tenant_service.engine import migrate_tenant as _migrate_tenant
+from tenant_service.engine import plan_migration as _plan_migration
+from tenant_service.engine import rollback_plan as _rollback_plan
+from tenant_service.normalization import normalize_slug as _normalize_slug
+
+DEFAULT_NOW = "2026-01-01T00:00:00Z"
 
 
 def normalize_slug(raw):
-    return str(raw).strip().lower().replace(" ", "-")
+    return _normalize_slug(raw)
 
 
-def migrate_tenant(record, now="2026-01-01T00:00:00Z"):
-    plan = str(record.get("plan", "free")).lower()
-    out = {
-        "id": str(record.get("tenant_id", record.get("id", ""))).lower(),
-        "slug": normalize_slug(record.get("name", record.get("slug", ""))),
-        "display_name": str(record.get("name", record.get("display_name", ""))).strip(),
-        "plan": plan,
-        "region": str(record.get("region", "")).lower(),
-        "schema_version": 3,
-        "seats_used": record.get("users", record.get("seats_used", 0)),
-        "seats_limit": 50,
-        "storage_gb": round(record.get("storage_mb", 0) / 1000, 3),
-        "storage_limit_gb": 500,
-        "features": list(record.get("addons", record.get("features", []))),
-        "status": str(record.get("status", "active")).lower(),
-        "created_at": record.get("created_at", ""),
-        "owner_email": str(record.get("owner_email", "")).lower(),
-    }
-    out["migration"] = {
-        "from_version": record.get("schema", 3),
-        "steps": ["v1_to_v2", "v2_to_v3"],
-        "checksum": hashlib.sha256(repr(out).encode()).hexdigest(),
-    }
-    return out
+def migrate_tenant(record, now=DEFAULT_NOW):
+    return _migrate_tenant(record, now=now)
 
 
-def migrate_batch(records, now="2026-01-01T00:00:00Z", checkpoint=None):
-    migrated = [migrate_tenant(r, now=now) for r in records]
-    return {
-        "migrated": migrated,
-        "blocked": [],
-        "quarantined": [],
-        "summary": {
-            "total": len(records),
-            "migrated": len(migrated),
-            "blocked": 0,
-            "quarantined": 0,
-            "noop": 0,
-            "skipped_checkpoint": 0,
-        },
-        "checkpoint": {"completed_ids": sorted(r["id"] for r in migrated)},
-    }
+def migrate_batch(records, now=DEFAULT_NOW, checkpoint=None):
+    return _migrate_batch(records, now=now, checkpoint=checkpoint)
 
 
 def rollback_plan(migrated):
-    return [
-        {"id": r["id"], "steps": ["v3_to_v2"], "target_version": 2}
-        for r in migrated
-    ]
+    return _rollback_plan(migrated)
 
 
-def plan_migration(records, now="2026-01-01T00:00:00Z"):
-    result = migrate_batch(records, now=now)
-    result["dry_run"] = True
-    return result
+def plan_migration(records, now=DEFAULT_NOW):
+    return _plan_migration(records, now=now)
+
+
+def record_fingerprint(record):
+    """Stable fingerprint of a record core for operator comparisons."""
+    core = {key: value for key, value in record.items()
+            if key != "migration"}
+    return hashlib.sha256(
+        repr(sorted(core.items())).encode("utf-8")).hexdigest()

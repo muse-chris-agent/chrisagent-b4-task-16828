@@ -1,5 +1,14 @@
 {
   "milestone": "m1",
+  "milestone_id": "m1",
   "title": "Slug and validation contract",
-  "expectation": "SlugTests pass, every reason code exact"
+  "expectation": "slug normalization exact including unicode and truncation; every validation reason code exact and in precedence order",
+  "test_classes": [
+    "SlugTests"
+  ],
+  "acceptance": [
+    "slug normalization exact including unicode and truncation",
+    "every validation reason code exact and in precedence order"
+  ],
+  "depends_on": []
 }

@@ -1,6 +1,67 @@
-{"nodes": [
-  {"id": "m1", "title": "Slug and validation contract", "depends_on": []},
-  {"id": "m2", "title": "Single tenant migration and checksum", "depends_on": ["m1"]},
-  {"id": "m3", "title": "Batch ordering duplicates and checkpoint resume", "depends_on": ["m2"]},
-  {"id": "m4", "title": "Rollback and integrity", "depends_on": ["m3"]}
-]}
+{
+  "nodes": [
+    {
+      "id": "m1",
+      "title": "Slug and validation contract",
+      "depends_on": [],
+      "checkpoint": "checkpoints/m1",
+      "test_classes": [
+        "SlugTests"
+      ],
+      "acceptance": [
+        "slug normalization exact including unicode and truncation",
+        "every validation reason code exact and in precedence order"
+      ]
+    },
+    {
+      "id": "m2",
+      "title": "Single tenant migration and checksum",
+      "depends_on": [
+        "m1"
+      ],
+      "checkpoint": "checkpoints/m2",
+      "test_classes": [
+        "SingleTenantTests"
+      ],
+      "acceptance": [
+        "v1 v2 and v3 records render the exact v3 shape",
+        "checksum is canonical JSON sha256",
+        "blocking reasons split from validation reasons"
+      ]
+    },
+    {
+      "id": "m3",
+      "title": "Batch ordering duplicates and checkpoint resume",
+      "depends_on": [
+        "m2"
+      ],
+      "checkpoint": "checkpoints/m3",
+      "test_classes": [
+        "BatchTests"
+      ],
+      "acceptance": [
+        "duplicate id then duplicate slug resolution in id order",
+        "plan rank ordering and summary arithmetic exact",
+        "checkpoint resume skips completed and preserves unknown ids"
+      ]
+    },
+    {
+      "id": "m4",
+      "title": "Rollback integrity and fleet scale",
+      "depends_on": [
+        "m3"
+      ],
+      "checkpoint": "checkpoints/m4",
+      "test_classes": [
+        "RollbackTests",
+        "IntegrityTests",
+        "ScaleTests"
+      ],
+      "acceptance": [
+        "rollback inverts steps in reverse order and skips noop",
+        "core modules stay offline with no fixture answers",
+        "1500 tenant checkpointed fleet and 400 record mixed fleet hold"
+      ]
+    }
+  ]
+}
