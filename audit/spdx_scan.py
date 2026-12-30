@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """SPDX and compliance scan.
 
-Checks that every Python import is standard library or local, that the
-dependency inventory carries only permissive licenses, that container
-image pins match the inventory when those files are present, and that no
-credential pattern, real looking email address, or banned punctuation
-(em dash, en dash, unicode bullet, unicode arrow, bold label bullet
-list) appears in the repository text.
+Checks that Python imports are standard library, local, or the
+locked pg8000 and redis drivers, that the dependency inventory
+carries only permissive licenses, that container image pins and
+compose wiring match the inventory, and that no credential pattern,
+real looking email address, or banned punctuation appears in the
+repository text. Writes spdx_inventory.json and compliance_scan.txt
+to audit by default, or to --out-dir when given. With --check it
+prints the report without writing files.
 """
 
+import argparse
 import ast
 import json
 import pathlib
@@ -18,6 +21,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STDLIB = set(sys.stdlib_module_names)
 LOCAL_MODULES = {"tenant_service", "migrate", "apply_patch"}
+DRIVER_MODULES = {"pg8000", "redis"}
 BANNED_LICENSES = {"GPL-2.0", "GPL-3.0", "AGPL-3.0", "LGPL-2.1",
                    "LGPL-3.0", "SSPL-1.0", "MPL-2.0"}
 SECRET_RE = re.compile(
@@ -34,16 +38,31 @@ BANNED_PUNCT = {
 BOLD_LABEL_BULLET = re.compile(r"^\s*[-*]\s+\*\*[^*]+\*\*\s*:", re.M)
 
 DEPENDENCIES = [
-    {"name": "this task code and fixtures", "spdx": "MIT"},
+    {"name": "this task code and fixtures", "version": "v3.0.0",
+     "spdx": "MIT", "kind": "task"},
+    {"name": "Python standard library", "version": "3.12",
+     "spdx": "PSF-2.0", "kind": "runtime"},
+    {"name": "pg8000", "version": "1.31.2",
+     "spdx": "BSD-3-Clause", "kind": "direct"},
+    {"name": "redis", "version": "5.2.1",
+     "spdx": "MIT", "kind": "direct"},
+    {"name": "python-dateutil", "version": "4.0.0",
+     "spdx": "BSD-3-Clause", "kind": "transitive"},
+    {"name": "scramp", "version": "1.5.0",
+     "spdx": "MIT-0", "kind": "transitive"},
+    {"name": "asn1crypto", "version": "1.5.1",
+     "spdx": "MIT", "kind": "transitive"},
+    {"name": "tzdata", "version": "2026.6",
+     "spdx": "Apache-2.0", "kind": "transitive"},
     {"name": "python:3.12.7-slim-bookworm (container base)",
-     "spdx": "PSF-2.0"},
-    {"name": "postgres:16-alpine (compose database)",
-     "spdx": "PostgreSQL"},
-    {"name": "redis:7.2-alpine (compose cache)", "spdx": "BSD-3-Clause"},
-    {"name": "SQLite via Python sqlite3 module", "spdx": "blessing"},
+     "version": "3.12.7", "spdx": "PSF-2.0", "kind": "image"},
+    {"name": "postgres:16.4-alpine (compose database)",
+     "version": "16.4", "spdx": "PostgreSQL", "kind": "image"},
+    {"name": "redis:7.2-alpine (compose cache)",
+     "version": "7.2", "spdx": "BSD-3-Clause", "kind": "image"},
 ]
 
-IMAGE_PINS = ["python:3.12.7-slim-bookworm", "postgres:16-alpine",
+IMAGE_PINS = ["python:3.12.7-slim-bookworm", "postgres:16.4-alpine",
               "redis:7.2-alpine"]
 
 
@@ -54,12 +73,29 @@ def iter_files():
         rel = path.relative_to(ROOT).as_posix()
         if rel.startswith(".git/") or "__pycache__" in rel:
             continue
-        if path.suffix == ".pyc":
+        if ".ruff_cache" in rel or path.suffix == ".pyc":
             continue
         yield path, rel
 
 
-def main():
+def locked_dependencies():
+    lock = ROOT / "requirements.lock"
+    entries = []
+    if lock.exists():
+        for line in lock.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "==" in line:
+                name, version = line.split("==", 1)
+                entries.append({"name": name, "version": version})
+    return entries
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out-dir", default="")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+
     imports = set()
     for path, rel in iter_files():
         if path.suffix != ".py":
@@ -72,15 +108,33 @@ def main():
             elif isinstance(node, ast.ImportFrom) and node.module:
                 if node.level == 0:
                     imports.add(node.module.split(".")[0])
-    third_party = sorted(name for name in imports
-                         if name not in STDLIB and name not in LOCAL_MODULES)
+    third_party = sorted(
+        name for name in imports
+        if name not in STDLIB and name not in LOCAL_MODULES)
     problems = []
-    if third_party:
-        problems.append("third party imports: {}".format(third_party))
+    unexpected = [name for name in third_party
+                  if name not in DRIVER_MODULES]
+    if unexpected:
+        problems.append("unexpected third party imports: {}".format(
+            unexpected))
     banned_deps = [dep for dep in DEPENDENCIES
                    if dep["spdx"] in BANNED_LICENSES]
     if banned_deps:
-        problems.append("banned license dependencies: {}".format(banned_deps))
+        problems.append("banned license dependencies: {}".format(
+            banned_deps))
+
+    locked = locked_dependencies()
+    locked_names = {entry["name"].lower() for entry in locked}
+    for dep in DEPENDENCIES:
+        if dep["kind"] in ("direct", "transitive"):
+            if dep["name"].lower() not in locked_names:
+                problems.append("locked dependency missing: {}".format(
+                    dep["name"]))
+            match = [entry for entry in locked
+                     if entry["name"].lower() == dep["name"].lower()]
+            if match and match[0]["version"] != dep["version"]:
+                problems.append("locked version mismatch: {}".format(
+                    dep["name"]))
 
     for pin_file in ("Dockerfile", "docker-compose.yml"):
         path = ROOT / pin_file
@@ -89,16 +143,33 @@ def main():
             for pin in IMAGE_PINS:
                 if pin_file == "Dockerfile" and not pin.startswith("python"):
                     continue
+                if pin_file == "docker-compose.yml" and pin.startswith("python"):
+                    continue
                 if pin not in text:
                     problems.append("image pin {} missing from {}".format(
                         pin, pin_file))
     dockerfile = ROOT / "Dockerfile"
     if dockerfile.exists():
         text = dockerfile.read_text(encoding="utf-8")
+        if "pip install --no-cache-dir -r requirements.lock" not in text:
+            problems.append("Dockerfile does not install requirements.lock")
         for banned_copy in ("COPY tests", "COPY solution",
-                            "COPY checkpoints", "COPY audit"):
+                            "COPY checkpoints", "COPY audit",
+                            "COPY verification"):
             if banned_copy in text:
                 problems.append("Dockerfile copies {}".format(banned_copy))
+    compose = ROOT / "docker-compose.yml"
+    if compose.exists():
+        text = compose.read_text(encoding="utf-8")
+        for marker in ("driver: bridge", "internal: true", "PGHOST: db",
+                       "REDIS_HOST: cache",
+                       "API_BASE_URL: http://api:8080",
+                       'REQUIRE_LIVE_INFRA: "1"', "pg_isready",
+                       "redis-cli"):
+            if marker not in text:
+                problems.append("compose marker missing: {}".format(marker))
+        if "network_mode: " + "none" in text:
+            problems.append("compose disables networking for a service")
 
     skip_names = {"spdx_scan.py", "SHA256SUMS", "compliance_scan.txt",
                   "spdx_inventory.json"}
@@ -120,22 +191,26 @@ def main():
             problems.append("bold label bullet list in {}".format(rel))
 
     inventory = {
+        "version": "v3.0.0",
         "python": "3.12",
-        "runtime_dependencies": [],
+        "runtime_dependencies": locked,
         "imports_found": sorted(imports),
         "third_party_imports": third_party,
         "dependencies": DEPENDENCIES,
         "banned_license_dependencies": banned_deps,
         "image_pins": IMAGE_PINS,
     }
-    (ROOT / "audit" / "spdx_inventory.json").write_text(
-        json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
     lines = [
         "imports_found: {}".format(", ".join(sorted(imports))),
-        "third_party_imports: {}".format(third_party or "none"),
-        "runtime_dependencies: none, Python standard library only",
-        "licenses: MIT task code, PSF-2.0 Python, PostgreSQL database, "
-        "BSD-3-Clause cache, blessing SQLite",
+        "third_party_imports: {}".format(
+            ", ".join(third_party) if third_party else "none"),
+        "runtime_dependencies: {}".format(
+            ", ".join("{}=={}".format(entry["name"], entry["version"])
+                      for entry in locked)),
+        "licenses: MIT task code, PSF-2.0 Python, BSD-3-Clause pg8000, "
+        "MIT redis, BSD-3-Clause python-dateutil, MIT-0 scramp, "
+        "MIT asn1crypto, Apache-2.0 tzdata, PostgreSQL database, "
+        "BSD-3-Clause cache image",
         "banned GPL/AGPL/LGPL/SSPL/MPL dependencies: none",
         "credential pattern scan: {}".format(
             "clean" if not problems else problems),
@@ -144,8 +219,14 @@ def main():
             "clean" if not problems else "see problems"),
         "result: {}".format("PASS" if not problems else "FAIL"),
     ]
-    (ROOT / "audit" / "compliance_scan.txt").write_text(
-        "\n".join(lines) + "\n", encoding="utf-8")
+    if not args.check:
+        out_dir = (pathlib.Path(args.out_dir) if args.out_dir
+                   else ROOT / "audit")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "spdx_inventory.json").write_text(
+            json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
+        (out_dir / "compliance_scan.txt").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     if problems:
         for problem in problems:

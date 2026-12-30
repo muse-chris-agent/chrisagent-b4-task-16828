@@ -1,9 +1,9 @@
-"""Record layouts for schema v1, v2, and v3 plus DDL rendering.
+"""Record layouts for schema v1, v2, and v3.
 
 The layout table is the single source for which fields each input version
 must carry and which field feeds each canonical slot. The engine, the
-validator, and the SQL migration scripts all read from here so a field
-rename cannot silently split the fleet into two shapes.
+validator, and the database adapter read from here so a field rename
+cannot silently split the fleet into two shapes.
 """
 
 LAYOUTS = {
@@ -48,17 +48,25 @@ OUTPUT_KEYS = [
     "features", "status", "created_at", "owner_email", "migration",
 ]
 
+CORE_KEYS = [key for key in OUTPUT_KEYS if key != "migration"]
+
 MIGRATION_KEYS = ["from_version", "steps", "checksum"]
+
+TABLE_COLUMNS = list(OUTPUT_KEYS)
+
+JSON_COLUMNS = frozenset({"features", "migration"})
 
 
 def version_of(record):
     """Return 1, 2, or 3 for a record dict, else None."""
     if not isinstance(record, dict):
         return None
-    if record.get("schema_version") == 3:
+    schema_version = record.get("schema_version")
+    if schema_version == 3 and not isinstance(schema_version, bool):
         return 3
-    if record.get("schema") in (1, 2):
-        return record["schema"]
+    schema = record.get("schema")
+    if schema in (1, 2) and not isinstance(schema, bool):
+        return schema
     return None
 
 
@@ -89,34 +97,34 @@ def record_id(record):
     return raw.strip().lower() if isinstance(raw, str) else ""
 
 
-def v3_table_ddl():
-    return (
-        "CREATE TABLE IF NOT EXISTS tenants_v3 (\n"
-        "  id TEXT PRIMARY KEY,\n"
-        "  slug TEXT NOT NULL UNIQUE,\n"
-        "  display_name TEXT NOT NULL,\n"
-        "  plan TEXT NOT NULL CHECK (plan IN ('free', 'pro', 'enterprise')),\n"
-        "  region TEXT NOT NULL CHECK (region IN ('eu-west', 'us-east', 'ap-south')),\n"
-        "  schema_version INTEGER NOT NULL DEFAULT 3,\n"
-        "  seats_used INTEGER NOT NULL CHECK (seats_used >= 0),\n"
-        "  seats_limit INTEGER NOT NULL,\n"
-        "  storage_gb NUMERIC(12, 3) NOT NULL CHECK (storage_gb >= 0),\n"
-        "  storage_limit_gb INTEGER NOT NULL,\n"
-        "  features JSONB NOT NULL DEFAULT '[]'::jsonb,\n"
-        "  status TEXT NOT NULL CHECK (status IN ('active', 'trial', 'suspended')),\n"
-        "  created_at TIMESTAMPTZ NOT NULL,\n"
-        "  owner_email TEXT NOT NULL,\n"
-        "  migration JSONB NOT NULL DEFAULT '{}'::jsonb\n"
-        ");"
-    )
+def output_keys():
+    return list(OUTPUT_KEYS)
 
 
-def rls_policy_ddl():
-    return (
-        "ALTER TABLE tenants_v3 ENABLE ROW LEVEL SECURITY;\n"
-        "ALTER TABLE tenants_v3 FORCE ROW LEVEL SECURITY;\n"
-        "DROP POLICY IF EXISTS tenant_isolation ON tenants_v3;\n"
-        "CREATE POLICY tenant_isolation ON tenants_v3\n"
-        "  USING (id = current_setting('app.tenant_id', true))\n"
-        "  WITH CHECK (id = current_setting('app.tenant_id', true));"
-    )
+def core_keys():
+    return list(CORE_KEYS)
+
+
+def migration_keys():
+    return list(MIGRATION_KEYS)
+
+
+def table_columns():
+    return list(TABLE_COLUMNS)
+
+
+def schema_summary():
+    return {
+        "versions": {
+            str(version): {
+                "required": required_fields(version),
+                "id_key": LAYOUTS[version]["id_key"],
+                "slug_key": LAYOUTS[version]["slug_key"],
+                "features_key": LAYOUTS[version]["features_key"],
+            }
+            for version in sorted(LAYOUTS)
+        },
+        "output_keys": output_keys(),
+        "migration_keys": migration_keys(),
+        "table_columns": table_columns(),
+    }

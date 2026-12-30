@@ -1,4 +1,0 @@
-{"input_tokens": 1397, "milestone_id": "m1", "output_tokens": 23, "result": "pass", "summary": "Slug and validation contract: 4 test(s) in 463 ms, pass", "tests_run": 4, "timestamp": "2026-12-30T05:02:20Z", "wait_ms": 463}
-{"input_tokens": 1414, "milestone_id": "m2", "output_tokens": 59, "result": "pass", "summary": "Single tenant migration and checksum: 13 test(s) in 440 ms, pass", "tests_run": 13, "timestamp": "2026-12-30T05:02:21Z", "wait_ms": 440}
-{"input_tokens": 1425, "milestone_id": "m3", "output_tokens": 47, "result": "pass", "summary": "Batch ordering duplicates and checkpoint resume: 10 test(s) in 443 ms, pass", "tests_run": 10, "timestamp": "2026-12-30T05:02:21Z", "wait_ms": 443}
-{"input_tokens": 1438, "milestone_id": "m4", "output_tokens": 61, "result": "pass", "summary": "Rollback integrity and fleet scale: 10 test(s) in 1449 ms, pass", "tests_run": 10, "timestamp": "2026-12-30T05:02:22Z", "wait_ms": 1449}

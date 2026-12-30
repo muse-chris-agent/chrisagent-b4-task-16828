@@ -1,11 +1,12 @@
 """SaaS multi-tenant migration service package.
 
-Layers, from the contract surface inward: the migrate facade re-exports
-the engine, the engine orchestrates validation, normalization, the
-cutover gate, and reconciliation, and the stores, dual write coordinator,
-backfill worker, API, and CLI sit on top of those primitives. The core
-modules are offline and deterministic. Infrastructure modules that touch
-a database live behind explicit construction in the entry points.
+Layers, from the contract surface inward: the migrate facade
+re-exports the engine, the engine orchestrates validation,
+normalization, the cutover gate, and reconciliation, and the stores,
+dual write coordinator, backfill worker, database adapter, cache,
+API, and CLI sit on top of those primitives. The contract modules are
+offline and deterministic. Infrastructure modules that touch Postgres
+or Redis live behind explicit construction in the entry points.
 """
 
 from .engine import (DEFAULT_NOW, migrate_batch, migrate_tenant,

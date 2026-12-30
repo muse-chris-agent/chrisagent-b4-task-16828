@@ -1,13 +1,14 @@
 """Synthetic seed fleet loading and generation.
 
-The seed file next to the starter code holds three hand written tenants
-that exercise the worked example. For scale checks this module can also
-generate a deterministic fleet of any size from arithmetic alone, with no
-clock and no entropy source, so two runs always produce the same records.
+The seed fixture holds three hand written tenants that exercise the
+worked example. For scale checks this module can also generate a
+deterministic fleet of any size from arithmetic alone, with no clock
+and no entropy source, so two runs always produce the same records.
 All addresses use the example.test domain and no real customer data.
 """
 
 import json
+import os
 import pathlib
 
 PLANS = [("free", 3, 5120), ("pro", 20, 102400),
@@ -15,8 +16,25 @@ PLANS = [("free", 3, 5120), ("pro", 20, 102400),
 REGIONS = ["eu-west", "us-east", "ap-south"]
 
 
-def load_seed(path):
-    data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+def default_seed_path():
+    candidates = []
+    fixtures_dir = os.environ.get("FIXTURES_DIR", "")
+    if fixtures_dir:
+        candidates.append(pathlib.Path(fixtures_dir) / "seed.json")
+    here = pathlib.Path(__file__).resolve()
+    candidates.append(here.parents[1] / "fixtures" / "seed.json")
+    if len(here.parents) > 3:
+        candidates.append(here.parents[3] / "fixtures" / "seed.json")
+    candidates.append(pathlib.Path.cwd() / "fixtures" / "seed.json")
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
+def load_seed(path=None):
+    seed_path = pathlib.Path(path) if path is not None else default_seed_path()
+    data = json.loads(seed_path.read_text(encoding="utf-8"))
     if isinstance(data, dict):
         return data.get("records", [])
     return data

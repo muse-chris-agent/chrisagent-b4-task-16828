@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply a unified diff with the Python standard library only.
+"""Apply a unified diff with Python built in libraries.
 
 The clean python slim image ships neither the patch binary nor git, so
 the solution and audit scripts apply patches through this module. It

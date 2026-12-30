@@ -11,9 +11,9 @@ else
   PATCH_FILE="solution/reference.patch"
   LABEL="reference"
 fi
-if python3 solution/apply_patch.py --check-applied "$PATCH_FILE" >/dev/null 2>&1; then
+if python3 -B solution/apply_patch.py --check-applied "$PATCH_FILE" >/dev/null 2>&1; then
   echo "$LABEL already applied"
 else
-  python3 solution/apply_patch.py "$PATCH_FILE"
+  python3 -B solution/apply_patch.py "$PATCH_FILE"
   echo "$LABEL applied"
 fi

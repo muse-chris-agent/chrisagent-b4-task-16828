@@ -22,7 +22,7 @@ VARIANTS = {
         (PKG + "/cutover_gate.py",
          'if status == "suspended":', 'if status == "never":'),
         (PKG + "/cutover_gate.py",
-         "trial_end <= parse_timestamp(now)", "False"),
+         "return trial_end <= parse_timestamp(now)", "return False"),
         (PKG + "/cutover_gate.py",
          "if seats > seats_limit or storage_gb > storage_limit:",
          "if False:"),
@@ -45,12 +45,22 @@ VARIANTS = {
     "checkpoint_ignored": [
         (PKG + "/engine.py", "if rid and rid in done_before:", "if False:"),
     ],
+    "api_no_cache_write": [
+        (PKG + "/api_server.py",
+         "self.cache.put_tenant(record)", "pass"),
+    ],
+    "health_always_ok": [
+        (PKG + "/api_server.py",
+         '"database": database', '"database": "ok"'),
+    ],
 }
 
 
 def build_tree(tmp, name, edits):
     work = pathlib.Path(tmp) / name
     shutil.copytree(ROOT / "workspace", work / "workspace")
+    shutil.copytree(ROOT / "fixtures", work / "fixtures")
+    shutil.copytree(ROOT / "db", work / "db")
     if edits is not None:
         proc = subprocess.run(
             [sys.executable, str(ROOT / "solution" / "apply_patch.py"),
@@ -72,6 +82,11 @@ def build_tree(tmp, name, edits):
 def run_suite(work, tmp, label):
     env = dict(os.environ)
     env["APP_DIR"] = str(work / APP_REL)
+    env["FIXTURES_DIR"] = str(work / "fixtures")
+    env["DB_INIT_DIR"] = str(work / "db" / "init")
+    for name in ("REQUIRE_LIVE_INFRA", "PGHOST", "REDIS_HOST",
+                 "API_BASE_URL"):
+        env.pop(name, None)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONPYCACHEPREFIX"] = str(pathlib.Path(tmp) / ("pyc-" + label))
     proc = subprocess.run(

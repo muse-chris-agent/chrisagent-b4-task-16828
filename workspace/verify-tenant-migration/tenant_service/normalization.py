@@ -1,20 +1,16 @@
 """Field normalization for tenant records.
 
-Every canonical value the engine emits passes through here: slugs, display
-names, plan and region names, feature aliases, owner email, and timestamps.
-Keeping the rules in one module is what lets the legacy store, the target
-store, and the API layer agree on what a tenant is called.
-
-Known rough edges from the first fleet draft are still present in this
-module. Slugs only fold spaces, timestamps keep their original offset
-text, and feature aliases are folded by case alone. The migration contract
-in the task instruction states the exact rules each function must meet.
+Every canonical value the engine emits passes through here: slugs,
+display names, plan and region names, feature aliases, owner email, and
+timestamps. Keeping the rules in one module is what lets the legacy
+store, the target store, and the API layer agree on what a tenant is
+called. The task instruction states the exact contract for each field.
 """
 
 import re
 from datetime import datetime, timezone
 
-from .catalog import FEATURE_MAP, PLAN_ALIASES
+from .catalog import FEATURE_MAP
 from .errors import MigrationError
 
 _WHITESPACE = re.compile(r"\s+")
@@ -40,9 +36,6 @@ def normalize_plan(raw):
     if not isinstance(raw, str):
         raise MigrationError("invalid_plan")
     lowered = raw.strip().lower()
-    # The first draft only knew the starter alias. Business and ent rows
-    # from the v2 fleet fall through unchanged and fail the catalog check
-    # in the engine, which is one of the coupled defects to repair.
     if lowered == "starter":
         return "free"
     return lowered
@@ -74,7 +67,7 @@ def parse_timestamp(value):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("bad_timestamp")
     text = value.strip()
-    if text.endswith("Z"):
+    if text.endswith(("Z", "z")):
         text = text[:-1] + "+00:00"
     parsed = datetime.fromisoformat(text)
     if parsed.tzinfo is None:
@@ -83,11 +76,7 @@ def parse_timestamp(value):
 
 
 def format_timestamp(value):
-    """Render a timestamp for the v3 record.
-
-    The draft keeps the source text when it already looks ISO shaped, so
-    offset forms leak into the output instead of converting to UTC.
-    """
+    """Render a timestamp for the v3 record."""
     if isinstance(value, str) and "T" in value:
         return value.strip()
     return parse_timestamp(value).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -104,5 +93,6 @@ def normalize_features(raw):
     return folded
 
 
-def collapse_whitespace(text):
-    return _WHITESPACE.sub(" ", text.strip())
+def operator_label(text):
+    """Collapse whitespace for operator facing labels and log lines."""
+    return _WHITESPACE.sub(" ", str(text).strip())

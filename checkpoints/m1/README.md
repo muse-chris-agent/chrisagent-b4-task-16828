@@ -6,4 +6,4 @@ Acceptance for this checkpoint:
 1. slug normalization exact including unicode and truncation.
 2. every validation reason code exact and in precedence order.
 
-Replay with `python3 audit/run_milestones.py`, which runs this milestone test subset against the reference repair and records the measured wait time and text token counts in milestones/trace.jsonl.
+Run `sh checkpoints/m1/verify.sh` from the repository root, or pass `--out-dir <tmp>` to keep the log in a chosen directory. The script runs the checkpoint test classes against the current workspace and exits with the test status.

@@ -1,21 +1,20 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16.4-alpine
     environment:
       POSTGRES_DB: tenants
-      POSTGRES_USER: tenant_app
-      POSTGRES_PASSWORD: tenant_local_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tenant_local_dev}
     volumes:
-      - ./workspace/verify-tenant-migration/sql/001_legacy_schema.sql:/docker-entrypoint-initdb.d/001_legacy_schema.sql:ro
-      - ./workspace/verify-tenant-migration/sql/002_v3_schema_rls.sql:/docker-entrypoint-initdb.d/002_v3_schema_rls.sql:ro
-      - ./workspace/verify-tenant-migration/sql/003_dual_write_outbox.sql:/docker-entrypoint-initdb.d/003_dual_write_outbox.sql:ro
-      - ./workspace/verify-tenant-migration/sql/004_seed.sql:/docker-entrypoint-initdb.d/004_seed.sql:ro
+      - ./db/init:/docker-entrypoint-initdb.d:ro
       - tenant_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tenant_app -d tenants"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tenants"]
       interval: 2s
       timeout: 2s
-      retries: 15
+      retries: 20
+    networks:
+      - tenant_net
   cache:
     image: redis:7.2-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
@@ -23,35 +22,113 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       timeout: 2s
-      retries: 15
-  solve:
+      retries: 20
+    networks:
+      - tenant_net
+  api:
     build: .
+    command: ["python3", "-B", "migrate.py", "serve", "--host", "0.0.0.0", "--port", "8080"]
     depends_on:
       db:
         condition: service_healthy
       cache:
         condition: service_healthy
     environment:
-      TENANT_DATABASE_URL: postgres://tenant_app:tenant_local_dev@db:5432/tenants
-      TENANT_REDIS_URL: redis://cache:6379/0
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: tenants
+      PGUSER: tenant_app
+      PGPASSWORD: tenant_local_dev
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      REQUIRE_LIVE_INFRA: "1"
       PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
     volumes:
       - ./workspace/verify-tenant-migration:/app
+      - ./db/init:/app/db/init:ro
+      - ./fixtures:/app/fixtures:ro
       - ./instruction.md:/app/instruction.md:ro
-  verifier:
-    image: python:3.12.7-slim-bookworm
-    network_mode: none
-    working_dir: /task
+    healthcheck:
+      test: ["CMD", "python3", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).read()"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks:
+      - tenant_net
+  solve:
+    build: .
+    command: ["sleep", "infinity"]
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
     environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: tenants
+      PGUSER: tenant_app
+      PGPASSWORD: tenant_local_dev
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      REQUIRE_LIVE_INFRA: "1"
       PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
     volumes:
-      - ./workspace:/task/workspace:ro
-      - ./tests:/task/tests:ro
-      - ./solution:/task/solution:ro
-      - ./audit:/task/audit
-      - ./milestones:/task/milestones
-      - ./checkpoints:/task/checkpoints:ro
-      - ./instruction.md:/task/instruction.md:ro
-    command: ["bash", "audit/verify_all.sh"]
+      - ./workspace/verify-tenant-migration:/app
+      - ./db/init:/app/db/init:ro
+      - ./fixtures:/app/fixtures:ro
+      - ./instruction.md:/app/instruction.md:ro
+    networks:
+      - tenant_net
+  verify:
+    build: .
+    command: ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-v"]
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: tenants
+      PGUSER: tenant_app
+      PGPASSWORD: tenant_local_dev
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      API_BASE_URL: http://api:8080
+      REQUIRE_LIVE_INFRA: "1"
+      APP_DIR: /app
+      FIXTURES_DIR: /app/fixtures
+      DB_INIT_DIR: /app/db/init
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./workspace/verify-tenant-migration:/app
+      - ./tests:/app/tests:ro
+      - ./requirements.lock:/app/requirements.lock:ro
+      - ./Dockerfile:/app/Dockerfile:ro
+      - ./docker-compose.yml:/app/docker-compose.yml:ro
+      - ./checkpoints:/app/checkpoints:ro
+      - ./db/init:/app/db/init:ro
+      - ./fixtures:/app/fixtures:ro
+      - ./instruction.md:/app/instruction.md:ro
+    networks:
+      - tenant_net
+networks:
+  tenant_net:
+    driver: bridge
+    internal: true
 volumes:
   tenant_pgdata:

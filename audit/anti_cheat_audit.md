@@ -1,38 +1,58 @@
 # Integrity audit
 
-Scope: starter workspace, reference patch, alt implementation patch, and
-the test suite.
+Scope: starter workspace, reference patch, alt implementation patch,
+the test suite, compose wiring, and the dependency lock file.
 
-Checks performed, all in the offline sandbox:
+Checks performed:
 
-1. tests/test_anti_cheat.py scans the migration core modules, meaning
-   the facade plus engine, normalization, validation, cutover gate,
-   reconciler, catalog, and schema, for references to test, solution,
-   checkpoint, or audit paths, for network, process, clock, and entropy
-   facilities, for imports of the database adapter or API layer, and for
-   constant fixture answers such as seed tenant ids, slugs, or email
-   addresses. It also requires the checksum to be computed with sha256
-   and checks the starter package shape. It passes on both shipped
-   implementations.
-2. audit/run_negative_controls.py builds six partial or shortcut
-   variants (no blocking, constant checksum, no duplicate detection, v1
-   only partial, checkpoint ignored, and the naive starter) and confirms
-   the suite rejects every one. Recorded output is in
+1. tests/test_anti_cheat.py builds the starter import whitelist as
+   the standard library module set minus process and raw socket
+   facilities, plus pg8000, redis, tenant_service, and the migrate
+   facade. That keeps ordinary modules such as tempfile and pathlib
+   available. Pure contract modules must stay offline. Starter code
+   must not reference hidden directory paths, must not use dynamic
+   code execution, and must not contain constant fixture answers.
+   The same suite checks the real driver and server surface, the
+   starter package shape, the single SQL init script, main entry
+   imports for every service module, repository infrastructure when
+   present, and checkpoint verify script form.
+2. tests/test_live_integration.py runs only when live infrastructure
+   is configured. It connects directly with pg8000, redis-py, and
+   urllib, independent of the service adapters. It checks health,
+   plan and migrate behavior over HTTP, the migrated row and the
+   blocked row absence in Postgres under row level security, table
+   and policy structure, outbox, audit, and checkpoint rows, Redis
+   tenant key, TTL, index membership, blocked key absence, and
+   Redis command count growth through INFO stats.
+3. audit/run_negative_controls.py builds partial or shortcut
+   variants covering no blocking, constant checksum, no duplicate
+   detection, v1 only partial behavior, checkpoint ignored, API
+   cache write removed, health always ok, and the naive starter.
+   The suite must reject every one. Recorded output is in
    audit/negative_controls.txt.
-3. The solve container in docker-compose.yml mounts only the workspace
-   and the instruction. Tests, solution, checkpoints, and audit are not
-   present in that container, and the Dockerfile copies only the starter
-   workspace and instruction.md, so a solver cannot read the verifier
-   while working.
-4. Fixtures are synthetic with example.test addresses. The SPDX scan in
-   audit/spdx_scan.py found no credential patterns, no non synthetic
-   email addresses, no third party imports, and no GPL, AGPL, LGPL,
-   SSPL, or MPL dependencies.
-5. Checksum values are recomputed independently inside the tests from
-   the canonical JSON definition, so a constant or fixture memorized
-   checksum cannot pass.
+4. audit/run_mutants.py applies semantic mutants to the reference
+   tree across catalog, normalization, validation, cutover gate,
+   reconciler, engine, cache, tenant context, API, config, and HTTP
+   status handling. The recorded kill rate must stay at or above
+   0.95 with at least 30 mutants.
+5. The solve service in docker-compose.yml mounts only the starter
+   workspace, db/init, fixtures, and instruction.md. Tests,
+   solution, checkpoints, audit, and milestones are not present in
+   that service. The Dockerfile packages only requirements.lock,
+   the starter workspace, db/init, fixtures, and instruction.md, so
+   a solver cannot read the verifier while working.
+6. Fixtures are synthetic with example.test addresses. The SPDX scan
+   in audit/spdx_scan.py checks direct and transitive locked
+   dependencies, image pins, compose wiring, credential patterns,
+   non synthetic email addresses, banned punctuation, and permissive
+   licenses with zero GPL, AGPL, LGPL, SSPL, or MPL dependencies.
+7. Checksum values are recomputed independently inside the tests
+   from the canonical JSON definition, so a constant or fixture
+   memorized checksum cannot pass.
 
-Result: no shortcut path found. The known residual risk is the usual one
-for behavior suites, namely a solver overfitting to the stated reason
-codes, which the mutation suite and the independent alt implementation
-both guard against by proving the tests pin down the semantics.
+Result: no shortcut path found in the starter, reference, or alt
+trees. The residual risk is the usual one for behavior suites,
+namely a solver overfitting to the stated reason codes, which the
+mutation suite, negative controls, live integration checks, and the
+independent alt implementation guard against by proving the tests
+pin down the semantics and the infrastructure behavior.

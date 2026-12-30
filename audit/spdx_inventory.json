@@ -1,62 +1,140 @@
 {
+  "version": "v3.0.0",
   "python": "3.12",
-  "runtime_dependencies": [],
+  "runtime_dependencies": [
+    {
+      "name": "asn1crypto",
+      "version": "1.5.1"
+    },
+    {
+      "name": "pg8000",
+      "version": "1.31.2"
+    },
+    {
+      "name": "python-dateutil",
+      "version": "4.0.0"
+    },
+    {
+      "name": "redis",
+      "version": "5.2.1"
+    },
+    {
+      "name": "scramp",
+      "version": "1.5.0"
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6"
+    }
+  ],
   "imports_found": [
     "argparse",
     "ast",
-    "base64",
     "contextlib",
     "contextvars",
     "copy",
     "dataclasses",
     "datetime",
+    "decimal",
     "hashlib",
-    "hmac",
+    "http",
     "importlib",
     "io",
     "json",
+    "migrate",
     "os",
     "pathlib",
+    "pg8000",
     "random",
     "re",
+    "redis",
     "shutil",
-    "socket",
-    "sqlite3",
-    "struct",
     "subprocess",
     "sys",
     "tempfile",
     "tenant_service",
+    "threading",
     "time",
-    "unittest"
+    "unittest",
+    "urllib",
+    "uuid"
   ],
-  "third_party_imports": [],
+  "third_party_imports": [
+    "pg8000",
+    "redis"
+  ],
   "dependencies": [
     {
       "name": "this task code and fixtures",
-      "spdx": "MIT"
+      "version": "v3.0.0",
+      "spdx": "MIT",
+      "kind": "task"
+    },
+    {
+      "name": "Python standard library",
+      "version": "3.12",
+      "spdx": "PSF-2.0",
+      "kind": "runtime"
+    },
+    {
+      "name": "pg8000",
+      "version": "1.31.2",
+      "spdx": "BSD-3-Clause",
+      "kind": "direct"
+    },
+    {
+      "name": "redis",
+      "version": "5.2.1",
+      "spdx": "MIT",
+      "kind": "direct"
+    },
+    {
+      "name": "python-dateutil",
+      "version": "4.0.0",
+      "spdx": "BSD-3-Clause",
+      "kind": "transitive"
+    },
+    {
+      "name": "scramp",
+      "version": "1.5.0",
+      "spdx": "MIT-0",
+      "kind": "transitive"
+    },
+    {
+      "name": "asn1crypto",
+      "version": "1.5.1",
+      "spdx": "MIT",
+      "kind": "transitive"
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "spdx": "Apache-2.0",
+      "kind": "transitive"
     },
     {
       "name": "python:3.12.7-slim-bookworm (container base)",
-      "spdx": "PSF-2.0"
+      "version": "3.12.7",
+      "spdx": "PSF-2.0",
+      "kind": "image"
     },
     {
-      "name": "postgres:16-alpine (compose database)",
-      "spdx": "PostgreSQL"
+      "name": "postgres:16.4-alpine (compose database)",
+      "version": "16.4",
+      "spdx": "PostgreSQL",
+      "kind": "image"
     },
     {
       "name": "redis:7.2-alpine (compose cache)",
-      "spdx": "BSD-3-Clause"
-    },
-    {
-      "name": "SQLite via Python sqlite3 module",
-      "spdx": "blessing"
+      "version": "7.2",
+      "spdx": "BSD-3-Clause",
+      "kind": "image"
     }
   ],
   "banned_license_dependencies": [],
   "image_pins": [
     "python:3.12.7-slim-bookworm",
-    "postgres:16-alpine",
+    "postgres:16.4-alpine",
     "redis:7.2-alpine"
   ]
 }

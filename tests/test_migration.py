@@ -1,4 +1,4 @@
-"""Behavior tests for the tenant migration contract. Stdlib unittest only."""
+"""Behavior tests for the tenant migration contract."""
 
 import copy
 import hashlib
@@ -205,6 +205,21 @@ class SingleTenantTests(unittest.TestCase):
         self.assertEqual(again["migration"]["steps"], [])
         self.assertEqual(again["status"], "trial")
 
+
+    def test_schema_and_numeric_edge_cases(self):
+        with self.assertRaises(ValueError) as ctx:
+            m.migrate_tenant(v1(schema=True), now=NOW)
+        self.assertEqual(str(ctx.exception), "invalid_record")
+        for bad_storage in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(storage=bad_storage):
+                with self.assertRaises(ValueError) as ctx:
+                    m.migrate_tenant(v1(storage_mb=bad_storage), now=NOW)
+                self.assertEqual(str(ctx.exception), "invalid_storage")
+        with self.assertRaises(ValueError) as ctx:
+            m.migrate_tenant(
+                v1(status="trial", trial_ends_at="   "), now=NOW)
+        self.assertEqual(str(ctx.exception), "missing_trial_end")
+
     def test_input_not_mutated(self):
         record = v1()
         snapshot = copy.deepcopy(record)
@@ -340,9 +355,12 @@ if __name__ == "__main__":
 
 class ScaleTests(unittest.TestCase):
     def test_seed_fleet_exact_outcome(self):
-        seed_path = APP_DIR / "seed.json"
-        if not seed_path.exists():
-            seed_path = ROOT / "workspace" / "verify-tenant-migration" / "seed.json"
+        candidates = []
+        if os.environ.get("FIXTURES_DIR"):
+            candidates.append(pathlib.Path(os.environ["FIXTURES_DIR"]) / "seed.json")
+        candidates.append(ROOT / "fixtures" / "seed.json")
+        candidates.append(APP_DIR / "fixtures" / "seed.json")
+        seed_path = next(path for path in candidates if path.exists())
         seed = json.loads(seed_path.read_text(encoding="utf-8"))
         result = m.migrate_batch(seed, now=NOW)
         self.assertEqual([r["slug"] for r in result["migrated"]],

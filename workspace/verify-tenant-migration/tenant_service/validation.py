@@ -2,16 +2,12 @@
 
 The engine calls these checks in a fixed sequence so a record with two
 problems always reports the same reason code. The sequence is: record
-shape, required fields, name, plan, region, status, seats, storage, email,
-created date, trial end, features, then the blocking checks owned by the
-cutover gate.
-
-This draft validates loosely. Blank strings count as present, booleans
-count as seat numbers, and region and status values are trusted. Those
-gaps are why invalid fleet rows currently reach the target store.
+shape, required fields, name, plan, region, status, seats, storage,
+email, created date, trial end, features, then the blocking checks
+owned by the cutover gate.
 """
 
-from .catalog import PLAN_LIMITS, REGIONS, STATUSES
+from .catalog import PLAN_LIMITS
 from .errors import MigrationError
 from .normalization import normalize_plan, parse_timestamp
 from .schema import layout, version_of
@@ -94,9 +90,22 @@ def check_trial(record, version, status):
         raise MigrationError("invalid_trial_end")
 
 
-def known_region(region):
-    return region in REGIONS
-
-
-def known_status(status):
-    return status in STATUSES
+def validation_summary():
+    return {
+        "precedence": [
+            "invalid_record",
+            "missing_field",
+            "invalid_name",
+            "invalid_plan",
+            "invalid_region",
+            "invalid_status",
+            "invalid_seats",
+            "invalid_storage",
+            "invalid_email",
+            "invalid_created_at",
+            "missing_trial_end",
+            "invalid_trial_end",
+            "invalid_features",
+            "unknown_feature",
+        ]
+    }

@@ -1,71 +1,72 @@
 diff --git a/workspace/verify-tenant-migration/tenant_service/cutover_gate.py b/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
-index 3a54ac5..5cc5644 100644
+index 46cc695..41ee69f 100644
 --- a/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
 +++ b/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
-@@ -5,10 +5,9 @@ different question: whether this tenant is allowed to cut over at the
- injected ``now``. Suspended tenants stay put, expired trials stay put, and
- tenants over their plan quota stay put until they shrink or upgrade.
+@@ -1,9 +1,10 @@
+ """Cutover gate deciding whether a valid tenant may migrate now.
  
--The draft gate below only enforces quota, and treats a tenant sitting
--exactly on its limit as over quota. Suspension and trial expiry are
--recorded in the audit trail by the caller but do not stop the migration,
--which is how suspended tenants reached the target store in the first run.
-+Blocking precedence is suspension, then trial expiry, then quota. A
-+trial ending exactly at ``now`` is expired. A tenant sitting exactly on
-+its seat or storage limit is allowed; only strictly above blocks.
+-Validation answers whether a record is well formed. The gate answers a
+-different question: whether this tenant is allowed to cut over at the
+-injected ``now``. Suspended tenants stay put, expired trials stay put,
+-and tenants over their plan quota stay put until they shrink or upgrade.
++Validation answers whether a record is well formed. The gate answers
++a different question: whether this tenant is allowed to cut over at
++the injected ``now``. Suspended tenants stay put, expired trials stay
++put, and tenants over their plan quota stay put until they shrink or
++upgrade.
  """
  
- from .catalog import PLAN_LIMITS
-@@ -21,8 +20,13 @@ class CutoverGate:
+ from .catalog import plan_limits
+@@ -16,8 +17,12 @@ class CutoverGate:
          self.cutover_open = cutover_open
  
      def evaluate(self, status, trial_end, plan, seats, storage_gb, now):
 +        if status == "suspended":
 +            raise MigrationError("blocked_suspended")
-+        if status == "trial" and trial_end is not None \
-+                and trial_end <= parse_timestamp(now):
++        if status == "trial" and trial_expired(trial_end, now):
 +            raise MigrationError("blocked_trial_expired")
-         seats_limit, storage_limit = PLAN_LIMITS[plan]
+         seats_limit, storage_limit = plan_limits(plan)
 -        if seats >= seats_limit or storage_gb >= storage_limit:
 +        if seats > seats_limit or storage_gb > storage_limit:
              raise MigrationError("blocked_over_quota")
          return True
  
-@@ -52,4 +56,4 @@ def evaluate_blocking(status, trial_end, plan, seats, storage_gb, now):
+@@ -47,4 +52,4 @@ def evaluate_blocking(status, trial_end, plan, seats, storage_gb, now):
  def trial_expired(trial_end, now):
      if trial_end is None:
          return False
 -    return trial_end < parse_timestamp(now)
 +    return trial_end <= parse_timestamp(now)
 diff --git a/workspace/verify-tenant-migration/tenant_service/engine.py b/workspace/verify-tenant-migration/tenant_service/engine.py
-index f9c7486..05793ee 100644
+index 8be57f1..ce1cb24 100644
 --- a/workspace/verify-tenant-migration/tenant_service/engine.py
 +++ b/workspace/verify-tenant-migration/tenant_service/engine.py
-@@ -5,16 +5,18 @@ then the cutover gate, then rendering of the v3 record with its checksum.
- Batch migration adds duplicate resolution, plan ordering, summary counts,
- and checkpoint resume on top of the single record path.
+@@ -1,16 +1,18 @@
+ """Migration engine orchestrating validation, gating, and batch rules.
  
--This draft renders records and counts a summary, but the batch layer is
--thin: duplicates are not resolved, checkpoint ids are not honoured on
--intake, ordering follows input order, storage conversion divides by 1000,
--and rollback always targets v2. Each gap maps to a stated contract rule.
-+Duplicate resolution runs after individual validation and blocking, among
-+eligible records only, in ascending id order: duplicate ids quarantine
-+first, then duplicate slugs among the survivors, so a blocked record
-+never claims its slug. Checkpoint ids normalize to stripped lowercase on
-+intake, skipped records appear in no list, and the returned checkpoint
-+is the sorted union of incoming and newly migrated ids.
+-Single tenant migration flows through the validator in contract order,
+-then the cutover gate, then rendering of the v3 record with its
+-checksum. Batch migration adds duplicate resolution, plan ordering,
+-summary counts, and checkpoint resume on top of the single record
+-path. The task instruction states the exact behavior for each rule.
++Single tenant migration flows through the validator in contract
++order, then the cutover gate, then rendering of the v3 record with
++its checksum. Batch migration adds duplicate resolution, plan
++ordering, summary counts, and checkpoint resume on top of the single
++record path. The task instruction states the exact behavior for each
++rule.
  """
  
  import copy
  
  from . import validation
--from .catalog import PLAN_LIMITS, steps_for
-+from .catalog import PLAN_LIMITS, PLAN_RANK, STORAGE_DIVISOR, steps_for
+-from .catalog import TARGET_SCHEMA_VERSION, plan_limits, steps_for
++from .catalog import (STORAGE_DIVISOR, TARGET_SCHEMA_VERSION,
++                      inverse_steps, plan_limits, plan_rank, steps_for)
  from .cutover_gate import evaluate_blocking
- from .errors import MigrationError, is_blocking
- from .normalization import (format_timestamp, normalize_display,
-@@ -39,7 +41,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+ from .errors import MigrationError, classify
+ from .models import BatchSummary, Checkpoint
+@@ -36,7 +38,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
      seats = validation.check_seats(parts)
      storage_raw = validation.check_storage(parts)
      if version == 1:
@@ -74,8 +75,8 @@ index f9c7486..05793ee 100644
      else:
          storage_gb = round(float(storage_raw), 3)
      email = normalize_email(record.get("owner_email"))
-@@ -68,7 +70,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
-     result = dict(core)
+@@ -65,7 +67,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+     result = {key: core[key] for key in output_keys() if key != "migration"}
      result["migration"] = {
          "from_version": version,
 -        "steps": steps_for(version) if version != 3 else ["v2_to_v3"],
@@ -83,16 +84,13 @@ index f9c7486..05793ee 100644
          "checksum": record_checksum(core),
      }
      return result
-@@ -76,19 +78,52 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+@@ -73,44 +75,81 @@ def migrate_tenant(record, now=DEFAULT_NOW):
  
  def migrate_batch(records, now=DEFAULT_NOW, checkpoint=None):
      records = list(records)
+-    Checkpoint.from_dict(checkpoint)
 -    migrated = []
-+    done_before = set()
-+    if checkpoint and isinstance(checkpoint.get("completed_ids"), list):
-+        done_before = {str(item).strip().lower()
-+                       for item in checkpoint["completed_ids"]
-+                       if str(item).strip()}
++    done_before = set(Checkpoint.from_dict(checkpoint).completed_ids)
 +    eligible = []
      blocked = []
      quarantined = []
@@ -107,7 +105,7 @@ index f9c7486..05793ee 100644
 +            eligible.append(migrate_tenant(record, now=now))
          except MigrationError as exc:
              entry = {"id": rid, "reason": exc.code}
-             if is_blocking(exc.code):
+             if classify(exc.code) == "blocked":
                  blocked.append(entry)
              else:
                  quarantined.append(entry)
@@ -125,33 +123,38 @@ index f9c7486..05793ee 100644
 +    migrated = []
 +    for item in survivors:
 +        if item["slug"] in seen_slugs:
-+            quarantined.append({"id": item["id"], "reason": "duplicate_slug"})
++            quarantined.append({"id": item["id"],
++                                "reason": "duplicate_slug"})
 +        else:
 +            seen_slugs.add(item["slug"])
 +            migrated.append(item)
 +
-+    migrated.sort(key=lambda item: (PLAN_RANK[item["plan"]],
++    migrated.sort(key=lambda item: (plan_rank(item["plan"]),
 +                                    item["slug"], item["id"]))
 +    blocked.sort(key=lambda entry: (entry["id"], entry["reason"]))
 +    quarantined.sort(key=lambda entry: (entry["id"], entry["reason"]))
-+    completed = sorted(done_before | {item["id"] for item in migrated})
++    completed = Checkpoint.from_dict(checkpoint).merged(
++        item["id"] for item in migrated)
+     summary = BatchSummary(
+         total=len(records),
+         migrated=len(migrated),
+         blocked=len(blocked),
+         quarantined=len(quarantined),
+-        noop=0,
+-        skipped_checkpoint=0,
++        noop=sum(1 for item in migrated
++                 if item["migration"]["from_version"] == 3),
++        skipped_checkpoint=skipped,
+     )
      return {
          "migrated": migrated,
          "blocked": blocked,
-@@ -98,20 +133,28 @@ def migrate_batch(records, now=DEFAULT_NOW, checkpoint=None):
-             "migrated": len(migrated),
-             "blocked": len(blocked),
-             "quarantined": len(quarantined),
--            "noop": 0,
--            "skipped_checkpoint": 0,
--        },
+         "quarantined": quarantined,
+         "summary": summary.to_dict(),
 -        "checkpoint": {
 -            "completed_ids": sorted(r["id"] for r in migrated),
-+            "noop": sum(1 for item in migrated
-+                        if item["migration"]["from_version"] == 3),
-+            "skipped_checkpoint": skipped,
-         },
-+        "checkpoint": {"completed_ids": completed},
+-        },
++        "checkpoint": completed.to_dict(),
      }
  
  
@@ -160,7 +163,6 @@ index f9c7486..05793ee 100644
 -        {"id": record["id"], "steps": ["v3_to_v2"], "target_version": 2}
 -        for record in migrated
 -    ]
-+    inverse = {"v1_to_v2": "v2_to_v1", "v2_to_v3": "v3_to_v2"}
 +    plan = []
 +    for record in reversed(list(migrated)):
 +        migration = record.get("migration", {})
@@ -169,7 +171,7 @@ index f9c7486..05793ee 100644
 +            continue
 +        plan.append({
 +            "id": record["id"],
-+            "steps": [inverse[step] for step in reversed(steps)],
++            "steps": inverse_steps(steps),
 +            "target_version": migration.get("from_version"),
 +        })
 +    return plan
@@ -177,29 +179,29 @@ index f9c7486..05793ee 100644
  
  def plan_migration(records, now=DEFAULT_NOW):
 diff --git a/workspace/verify-tenant-migration/tenant_service/normalization.py b/workspace/verify-tenant-migration/tenant_service/normalization.py
-index e3091f3..8872f3a 100644
+index 37cdc76..dd79f3b 100644
 --- a/workspace/verify-tenant-migration/tenant_service/normalization.py
 +++ b/workspace/verify-tenant-migration/tenant_service/normalization.py
-@@ -5,47 +5,52 @@ names, plan and region names, feature aliases, owner email, and timestamps.
- Keeping the rules in one module is what lets the legacy store, the target
- store, and the API layer agree on what a tenant is called.
+@@ -1,44 +1,52 @@
+ """Field normalization for tenant records.
  
--Known rough edges from the first fleet draft are still present in this
--module. Slugs only fold spaces, timestamps keep their original offset
--text, and feature aliases are folded by case alone. The migration contract
--in the task instruction states the exact rules each function must meet.
-+The rules are the exact contract rules. Slugs fold unicode accents, fold
-+every run of non alphanumeric characters to one hyphen, and truncate to
-+the catalog limit without leaving a trailing hyphen. Timestamps convert
-+to UTC with second precision. Feature aliases map to canonical names,
-+deduplicate, and sort, and an unmapped feature is an error.
+ Every canonical value the engine emits passes through here: slugs,
+-display names, plan and region names, feature aliases, owner email, and
+-timestamps. Keeping the rules in one module is what lets the legacy
+-store, the target store, and the API layer agree on what a tenant is
+-called. The task instruction states the exact contract for each field.
++display names, plan and region names, feature aliases, owner email,
++and timestamps. Keeping the rules in one module is what lets the
++legacy store, the target store, and the API layer agree on what a
++tenant is called. The task instruction states the exact contract for
++each field.
  """
  
  import re
 +import unicodedata
  from datetime import datetime, timezone
  
--from .catalog import FEATURE_MAP, PLAN_ALIASES
+-from .catalog import FEATURE_MAP
 +from .catalog import FEATURE_MAP, PLAN_ALIASES, SLUG_MAX
  from .errors import MigrationError
  
@@ -238,9 +240,6 @@ index e3091f3..8872f3a 100644
      if not isinstance(raw, str):
          raise MigrationError("invalid_plan")
      lowered = raw.strip().lower()
--    # The first draft only knew the starter alias. Business and ent rows
--    # from the v2 fleet fall through unchanged and fail the catalog check
--    # in the engine, which is one of the coupled defects to repair.
 -    if lowered == "starter":
 -        return "free"
 -    return lowered
@@ -248,7 +247,7 @@ index e3091f3..8872f3a 100644
  
  
  def normalize_region(raw):
-@@ -64,7 +69,7 @@ def normalize_email(raw):
+@@ -57,7 +65,7 @@ def normalize_email(raw):
      if not isinstance(raw, str):
          raise MigrationError("invalid_email")
      email = raw.strip().lower()
@@ -257,22 +256,18 @@ index e3091f3..8872f3a 100644
          raise MigrationError("invalid_email")
      return email
  
-@@ -83,13 +88,7 @@ def parse_timestamp(value):
+@@ -76,9 +84,7 @@ def parse_timestamp(value):
  
  
  def format_timestamp(value):
--    """Render a timestamp for the v3 record.
--
--    The draft keeps the source text when it already looks ISO shaped, so
--    offset forms leak into the output instead of converting to UTC.
--    """
+-    """Render a timestamp for the v3 record."""
 -    if isinstance(value, str) and "T" in value:
 -        return value.strip()
 +    """Render a timestamp in UTC with second precision and a Z suffix."""
      return parse_timestamp(value).strftime("%Y-%m-%dT%H:%M:%SZ")
  
  
-@@ -97,12 +96,10 @@ def normalize_features(raw):
+@@ -86,13 +92,15 @@ def normalize_features(raw):
      if not isinstance(raw, list) or any(
              not isinstance(item, str) for item in raw):
          raise MigrationError("invalid_features")
@@ -282,69 +277,60 @@ index e3091f3..8872f3a 100644
          key = item.strip().lower()
 -        folded.append(FEATURE_MAP.get(key, key))
 -    return folded
--
--
--def collapse_whitespace(text):
--    return _WHITESPACE.sub(" ", text.strip())
 +        if key not in FEATURE_MAP:
 +            raise MigrationError("unknown_feature")
 +        features.add(FEATURE_MAP[key])
 +    return sorted(features)
+ 
+ 
+ def operator_label(text):
+     """Collapse whitespace for operator facing labels and log lines."""
+-    return _WHITESPACE.sub(" ", str(text).strip())
++    return collapse_whitespace(str(text))
 diff --git a/workspace/verify-tenant-migration/tenant_service/reconciler.py b/workspace/verify-tenant-migration/tenant_service/reconciler.py
-index a79d43d..87a5caa 100644
+index d79ba60..c9fc2a2 100644
 --- a/workspace/verify-tenant-migration/tenant_service/reconciler.py
 +++ b/workspace/verify-tenant-migration/tenant_service/reconciler.py
-@@ -6,24 +6,24 @@ record core that a second run can recompute byte for byte. The checksum
- is also stored inside each migrated record, so drift between the stored
- row and its provenance block is detectable offline.
- 
--The draft checksum hashes the Python repr of the core dict. Repr order
--follows insertion order, so two equal records built through different
--code paths produce different digests. The contract checksum is the
--SHA-256 of the canonical JSON encoding with sorted keys.
-+The contract checksum is the SHA-256 hex digest of the canonical JSON
-+encoding of the record without its migration key, with sorted keys and
-+compact separators, encoded as UTF-8.
+@@ -4,14 +4,21 @@ After a backfill page lands, the reconciler proves the target store
+ holds what the engine produced: same ids, same slugs, and a checksum
+ over each record core that a second run can recompute byte for byte.
+ The checksum is also stored inside each migrated record, so drift
+-between the stored row and its provenance block is detectable offline.
++between the stored row and its provenance block is detectable
++offline.
  """
  
  import hashlib
- import json
++import json
++
++
++def canonical_json(core):
++    return json.dumps(core, sort_keys=True, separators=(",", ":"))
  
  
--def record_checksum(core):
+ def record_checksum(core):
 -    return hashlib.sha256(repr(core).encode("utf-8")).hexdigest()
--
--
- def canonical_json(core):
-     return json.dumps(core, sort_keys=True, separators=(",", ":"))
- 
- 
-+def record_checksum(core):
 +    canonical = canonical_json(core)
 +    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-+
-+
- def core_of(record):
-     return {key: value for key, value in record.items() if key != "migration"}
  
+ 
+ def core_of(record):
 diff --git a/workspace/verify-tenant-migration/tenant_service/validation.py b/workspace/verify-tenant-migration/tenant_service/validation.py
-index c7779bf..714fea0 100644
+index 129793f..26800c3 100644
 --- a/workspace/verify-tenant-migration/tenant_service/validation.py
 +++ b/workspace/verify-tenant-migration/tenant_service/validation.py
-@@ -6,9 +6,9 @@ shape, required fields, name, plan, region, status, seats, storage, email,
- created date, trial end, features, then the blocking checks owned by the
- cutover gate.
- 
--This draft validates loosely. Blank strings count as present, booleans
--count as seat numbers, and region and status values are trusted. Those
--gaps are why invalid fleet rows currently reach the target store.
-+Required string fields must be non blank. Seats must be a true integer,
-+booleans do not count. Storage must be a non negative number, booleans do
-+not count. Region and status must be catalog values after folding.
+@@ -7,7 +7,9 @@ email, created date, trial end, features, then the blocking checks
+ owned by the cutover gate.
  """
  
- from .catalog import PLAN_LIMITS, REGIONS, STATUSES
-@@ -28,6 +28,9 @@ def check_required(record, version):
+-from .catalog import PLAN_LIMITS
++import math
++
++from .catalog import PLAN_LIMITS, REGIONS, STATUSES
+ from .errors import MigrationError
+ from .normalization import normalize_plan, parse_timestamp
+ from .schema import layout, version_of
+@@ -24,6 +26,9 @@ def check_required(record, version):
      for field in layout(version)["required"]:
          if field not in record:
              raise MigrationError("missing_field")
@@ -354,7 +340,7 @@ index c7779bf..714fea0 100644
  
  
  def check_identity(parts):
-@@ -48,27 +51,31 @@ def check_plan(record):
+@@ -44,27 +49,31 @@ def check_plan(record):
  def check_region(record):
      raw = record.get("region")
      region = raw.strip().lower() if isinstance(raw, str) else ""
@@ -386,7 +372,21 @@ index c7779bf..714fea0 100644
 -    if not isinstance(raw, (int, float)):
 +    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
 +        raise MigrationError("invalid_storage")
-+    if raw < 0:
++    if not math.isfinite(raw) or raw < 0:
          raise MigrationError("invalid_storage")
      return raw
+ 
+@@ -82,10 +91,11 @@ def check_trial(record, version, status):
+         return None
+     if version == 3 and "trial_ends_at" not in record:
+         return None
+-    if "trial_ends_at" not in record or record["trial_ends_at"] in (None, ""):
++    value = record.get("trial_ends_at")
++    if value is None or (isinstance(value, str) and not value.strip()):
+         raise MigrationError("missing_trial_end")
+     try:
+-        return parse_timestamp(record["trial_ends_at"])
++        return parse_timestamp(value)
+     except (ValueError, TypeError):
+         raise MigrationError("invalid_trial_end")
  

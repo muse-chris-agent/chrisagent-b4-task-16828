@@ -1,7 +1,7 @@
-imports_found: argparse, ast, base64, contextlib, contextvars, copy, dataclasses, datetime, hashlib, hmac, importlib, io, json, os, pathlib, random, re, shutil, socket, sqlite3, struct, subprocess, sys, tempfile, tenant_service, time, unittest
-third_party_imports: none
-runtime_dependencies: none, Python standard library only
-licenses: MIT task code, PSF-2.0 Python, PostgreSQL database, BSD-3-Clause cache, blessing SQLite
+imports_found: argparse, ast, contextlib, contextvars, copy, dataclasses, datetime, decimal, hashlib, http, importlib, io, json, migrate, os, pathlib, pg8000, random, re, redis, shutil, subprocess, sys, tempfile, tenant_service, threading, time, unittest, urllib, uuid
+third_party_imports: pg8000, redis
+runtime_dependencies: asn1crypto==1.5.1, pg8000==1.31.2, python-dateutil==4.0.0, redis==5.2.1, scramp==1.5.0, tzdata==2026.6
+licenses: MIT task code, PSF-2.0 Python, BSD-3-Clause pg8000, MIT redis, BSD-3-Clause python-dateutil, MIT-0 scramp, MIT asn1crypto, Apache-2.0 tzdata, PostgreSQL database, BSD-3-Clause cache image
 banned GPL/AGPL/LGPL/SSPL/MPL dependencies: none
 credential pattern scan: clean
 real customer data or PII: none, synthetic example.test fixtures

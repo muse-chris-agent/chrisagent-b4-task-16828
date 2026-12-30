@@ -1,11 +1,13 @@
 """Typed records that move between the stores and the migration engine.
 
 The engine works on plain dicts at the public boundary because the task
-contract is dict shaped. Inside the service, TenantRow and OutboxEvent give
-the dual write coordinator and the backfill worker a checked structure to
-pass around, with explicit conversion back to dicts for storage and JSON.
+contract is dict shaped. Inside the service, TenantRow and OutboxEvent
+give the dual write coordinator and the backfill worker a checked
+structure to pass around, with explicit conversion back to dicts for
+storage and JSON.
 """
 
+import copy
 from dataclasses import dataclass, field
 
 
@@ -63,6 +65,12 @@ class TenantRow:
             owner_email=core["owner_email"],
         )
 
+    @classmethod
+    def from_record(cls, record):
+        core = {key: value for key, value in record.items()
+                if key != "migration"}
+        return cls.from_core(core)
+
     def over_quota(self):
         return (self.seats_used > self.seats_limit
                 or self.storage_gb > self.storage_limit_gb)
@@ -82,10 +90,21 @@ class OutboxEvent:
             "event_id": self.event_id,
             "tenant_id": self.tenant_id,
             "kind": self.kind,
-            "payload": dict(self.payload),
+            "payload": copy.deepcopy(self.payload),
             "applied": self.applied,
             "attempts": self.attempts,
         }
+
+    @classmethod
+    def from_dict(cls, data):
+        return cls(
+            event_id=data["event_id"],
+            tenant_id=data["tenant_id"],
+            kind=data["kind"],
+            payload=copy.deepcopy(data.get("payload", {})),
+            applied=bool(data.get("applied", False)),
+            attempts=int(data.get("attempts", 0)),
+        )
 
 
 @dataclass
@@ -94,10 +113,13 @@ class Checkpoint:
 
     @classmethod
     def from_dict(cls, data):
-        if not data or not isinstance(data.get("completed_ids"), list):
+        if not isinstance(data, dict):
+            return cls([])
+        if not isinstance(data.get("completed_ids"), list):
             return cls([])
         cleaned = sorted({str(item).strip().lower()
-                          for item in data["completed_ids"] if str(item).strip()})
+                          for item in data["completed_ids"]
+                          if str(item).strip()})
         return cls(cleaned)
 
     def merged(self, new_ids):
@@ -115,6 +137,18 @@ class BatchSummary:
     quarantined: int = 0
     noop: int = 0
     skipped_checkpoint: int = 0
+
+    @classmethod
+    def from_dict(cls, data):
+        data = data or {}
+        return cls(
+            total=int(data.get("total", 0)),
+            migrated=int(data.get("migrated", 0)),
+            blocked=int(data.get("blocked", 0)),
+            quarantined=int(data.get("quarantined", 0)),
+            noop=int(data.get("noop", 0)),
+            skipped_checkpoint=int(data.get("skipped_checkpoint", 0)),
+        )
 
     def to_dict(self):
         return {

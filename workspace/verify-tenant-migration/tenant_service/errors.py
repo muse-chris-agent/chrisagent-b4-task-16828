@@ -3,9 +3,9 @@
 The public contract raises ValueError with a message that is exactly one
 reason code. Internally the service raises MigrationError, a ValueError
 subclass, so callers can catch the standard type while still reading the
-machine readable code from the ``code`` attribute. Blocking codes mean the
-record is well formed but must not cut over yet. Every other code means the
-record itself is invalid and belongs in quarantine.
+machine readable code from the ``code`` attribute. Blocking codes mean
+the record is well formed but must not cut over yet. Every other code
+means the record itself is invalid and belongs in quarantine.
 """
 
 BLOCKING_CODES = frozenset({
@@ -62,6 +62,10 @@ class CutoverError(RuntimeError):
     """Raised when a cutover is attempted before its gate has opened."""
 
 
+class PersistenceError(RuntimeError):
+    """Raised when configured database or cache persistence fails."""
+
+
 def is_blocking(code):
     return code in BLOCKING_CODES
 
@@ -69,6 +73,12 @@ def is_blocking(code):
 def classify(code):
     if code in BLOCKING_CODES:
         return "blocked"
-    if code in DUPLICATE_CODES:
-        return "quarantined"
     return "quarantined"
+
+
+def reason_summary():
+    return {
+        "blocking": sorted(BLOCKING_CODES),
+        "validation": sorted(VALIDATION_CODES),
+        "duplicate": sorted(DUPLICATE_CODES),
+    }

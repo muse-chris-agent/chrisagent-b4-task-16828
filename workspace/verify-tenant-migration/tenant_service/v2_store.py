@@ -1,10 +1,10 @@
 """Target store for migrated schema v3 tenant records.
 
-The service generation that owns this store is the v2 platform, which is
-why the module keeps the v2 name while the rows it holds are schema v3.
-Writes are checked against the active tenant context when one is set, the
-slug index is unique, and every row keeps its migration block so rollback
-and reconciliation can read the provenance back.
+The service generation that owns this store is the v2 platform, which
+is why the module keeps the v2 name while the rows it holds are schema
+v3. Writes are checked against the active tenant context when one is
+set, the slug index is unique, and every row keeps its migration block
+so rollback and reconciliation can read the provenance back.
 """
 
 import copy
@@ -51,9 +51,7 @@ class TargetStore:
         record = self.get(tenant_id)
         if record is None:
             return None
-        core = {key: value for key, value in record.items()
-                if key != "migration"}
-        return TenantRow.from_core(core)
+        return TenantRow.from_record(record)
 
     def delete(self, tenant_id):
         rid = str(tenant_id).strip().lower()
@@ -71,6 +69,10 @@ class TargetStore:
 
     def all_records(self):
         return [copy.deepcopy(self._rows[rid]) for rid in self.ids()]
+
+    def clear(self):
+        self._rows.clear()
+        self._slug_index.clear()
 
     def __len__(self):
         return len(self._rows)

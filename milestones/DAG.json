@@ -47,7 +47,7 @@
     },
     {
       "id": "m4",
-      "title": "Rollback integrity and fleet scale",
+      "title": "Rollback integrity fleet scale service and live infra",
       "depends_on": [
         "m3"
       ],
@@ -55,12 +55,20 @@
       "test_classes": [
         "RollbackTests",
         "IntegrityTests",
-        "ScaleTests"
+        "ScaleTests",
+        "StoreTests",
+        "ApiAndCliTests",
+        "AdapterAndSeedTests",
+        "HttpServerTests",
+        "StackTests",
+        "LiveIntegrationTests"
       ],
       "acceptance": [
         "rollback inverts steps in reverse order and skips noop",
-        "core modules stay offline with no fixture answers",
-        "1500 tenant checkpointed fleet and 400 record mixed fleet hold"
+        "starter imports stay inside the allowed library set with no fixture answers",
+        "1500 tenant checkpointed fleet and 400 record mixed fleet hold",
+        "service stack runs through stores dual write backfill cache database adapter CLI and HTTP",
+        "live compose suite proves real Postgres rows Redis keys and TTL and HTTP behavior"
       ]
     }
   ]

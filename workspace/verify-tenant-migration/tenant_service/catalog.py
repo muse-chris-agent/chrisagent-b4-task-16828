@@ -1,9 +1,8 @@
 """Static catalogs shared by validation, quota checks, and ordering.
 
 Plan limits, region names, lifecycle states, and feature aliases live in
-one place so the cutover gate, the batch sorter, and the API layer cannot
-drift apart. The values here are the contract values from the task
-instruction. Nothing in this module reads configuration or the clock.
+one place so the cutover gate, the batch sorter, and the API layer use the
+same contract values. Nothing in this module reads configuration or time.
 """
 
 PLAN_ALIASES = {
@@ -57,15 +56,6 @@ INVERSE_STEPS = {
 }
 
 
-def canonical_plan(raw):
-    """Return the canonical plan name for a raw value, or None."""
-    if not isinstance(raw, str):
-        return None
-    lowered = raw.strip().lower()
-    plan = PLAN_ALIASES.get(lowered, lowered)
-    return plan if plan in PLAN_LIMITS else None
-
-
 def plan_limits(plan):
     return PLAN_LIMITS[plan]
 
@@ -80,3 +70,23 @@ def steps_for(version):
 
 def inverse_steps(steps):
     return [INVERSE_STEPS[step] for step in reversed(list(steps))]
+
+
+def catalog_summary():
+    return {
+        "plans": {
+            name: {
+                "seats_limit": limits[0],
+                "storage_limit_gb": limits[1],
+                "rank": PLAN_RANK[name],
+            }
+            for name, limits in sorted(PLAN_LIMITS.items())
+        },
+        "plan_aliases": dict(sorted(PLAN_ALIASES.items())),
+        "regions": sorted(REGIONS),
+        "statuses": sorted(STATUSES),
+        "features": sorted(CANONICAL_FEATURES),
+        "feature_aliases": dict(sorted(FEATURE_MAP.items())),
+        "slug_max": SLUG_MAX,
+        "target_schema_version": TARGET_SCHEMA_VERSION,
+    }

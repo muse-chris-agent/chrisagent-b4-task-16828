@@ -2,16 +2,11 @@
 
 Validation answers whether a record is well formed. The gate answers a
 different question: whether this tenant is allowed to cut over at the
-injected ``now``. Suspended tenants stay put, expired trials stay put, and
-tenants over their plan quota stay put until they shrink or upgrade.
-
-The draft gate below only enforces quota, and treats a tenant sitting
-exactly on its limit as over quota. Suspension and trial expiry are
-recorded in the audit trail by the caller but do not stop the migration,
-which is how suspended tenants reached the target store in the first run.
+injected ``now``. Suspended tenants stay put, expired trials stay put,
+and tenants over their plan quota stay put until they shrink or upgrade.
 """
 
-from .catalog import PLAN_LIMITS
+from .catalog import plan_limits
 from .errors import CutoverError, MigrationError
 from .normalization import parse_timestamp
 
@@ -21,7 +16,7 @@ class CutoverGate:
         self.cutover_open = cutover_open
 
     def evaluate(self, status, trial_end, plan, seats, storage_gb, now):
-        seats_limit, storage_limit = PLAN_LIMITS[plan]
+        seats_limit, storage_limit = plan_limits(plan)
         if seats >= seats_limit or storage_gb >= storage_limit:
             raise MigrationError("blocked_over_quota")
         return True
@@ -32,7 +27,7 @@ class CutoverGate:
         return True
 
     def describe(self, status, plan, seats, storage_gb):
-        seats_limit, storage_limit = PLAN_LIMITS[plan]
+        seats_limit, storage_limit = plan_limits(plan)
         return {
             "status": status,
             "plan": plan,

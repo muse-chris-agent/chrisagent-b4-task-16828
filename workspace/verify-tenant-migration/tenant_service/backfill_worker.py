@@ -1,16 +1,16 @@
 """Backfill worker that migrates the legacy fleet in checkpointed batches.
 
 The worker scans the legacy store in id order, hands each page to the
-migration engine with the running checkpoint, and writes migrated rows to
-the target store under their own tenant context. Blocked and quarantined
-rows are reported, never written. Resuming with the returned checkpoint
-skips finished tenants, which is what makes a multi hour fleet backfill
-safe to interrupt.
+migration callback with the running checkpoint, and writes migrated
+rows to the target store under their own tenant context. Blocked and
+quarantined rows are reported, never written. Resuming with the
+returned checkpoint skips finished tenants, which is what makes a
+multi hour fleet backfill safe to interrupt.
 """
 
 from .audit_log import AuditLog
 from .models import Checkpoint
-from .tenant_context import tenant_scope
+from .tenant_context import system_scope, tenant_scope
 
 
 class BackfillWorker:
@@ -23,8 +23,12 @@ class BackfillWorker:
         self.batch_size = batch_size
 
     def run_page(self, records, now, checkpoint, actor="backfill"):
+        if isinstance(checkpoint, Checkpoint):
+            checkpoint_data = checkpoint.to_dict()
+        else:
+            checkpoint_data = Checkpoint.from_dict(checkpoint).to_dict()
         result = self.engine.migrate_batch(
-            records, now=now, checkpoint=checkpoint.to_dict())
+            records, now=now, checkpoint=checkpoint_data)
         for record in result["migrated"]:
             with tenant_scope(record["id"], actor=actor):
                 self.target.put(record)
@@ -40,20 +44,24 @@ class BackfillWorker:
 
     def run_all(self, now, checkpoint=None, actor="backfill"):
         checkpoint = checkpoint or Checkpoint()
+        if not isinstance(checkpoint, Checkpoint):
+            checkpoint = Checkpoint.from_dict(checkpoint)
         totals = {"total": 0, "migrated": 0, "blocked": 0,
                   "quarantined": 0, "noop": 0, "skipped_checkpoint": 0}
         cursor = None
-        while True:
-            page = self.legacy.scan(after_id=cursor, limit=self.batch_size)
-            if not page:
-                break
-            cursor = self._page_cursor(page)
-            result = self.run_page(page, now, checkpoint, actor=actor)
-            checkpoint = Checkpoint.from_dict(result["checkpoint"])
-            for key in totals:
-                totals[key] += result["summary"][key]
-            if len(page) < self.batch_size:
-                break
+        with system_scope(actor=actor):
+            while True:
+                page = self.legacy.scan(after_id=cursor,
+                                        limit=self.batch_size)
+                if not page:
+                    break
+                cursor = self._page_cursor(page)
+                result = self.run_page(page, now, checkpoint, actor=actor)
+                checkpoint = Checkpoint.from_dict(result["checkpoint"])
+                for key in totals:
+                    totals[key] += result["summary"][key]
+                if len(page) < self.batch_size:
+                    break
         return {"summary": totals, "checkpoint": checkpoint.to_dict()}
 
     @staticmethod
@@ -63,5 +71,7 @@ class BackfillWorker:
         return str(raw).strip().lower()
 
     def remaining(self, checkpoint):
+        if not isinstance(checkpoint, Checkpoint):
+            checkpoint = Checkpoint.from_dict(checkpoint)
         done = set(checkpoint.completed_ids)
         return [rid for rid in self.legacy.ids() if rid not in done]

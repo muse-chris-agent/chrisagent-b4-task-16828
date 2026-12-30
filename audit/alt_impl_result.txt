@@ -1,8 +1,14 @@
-test_checksum_actually_computed (test_anti_cheat.IntegrityTests.test_checksum_actually_computed) ... ok
+test_checkpoint_scripts_when_present (test_anti_cheat.IntegrityTests.test_checkpoint_scripts_when_present) ... ok
+test_import_whitelist_is_fair_and_complete (test_anti_cheat.IntegrityTests.test_import_whitelist_is_fair_and_complete) ... ok
+test_main_entry_imports_every_module (test_anti_cheat.IntegrityTests.test_main_entry_imports_every_module) ... ok
 test_no_constant_fixture_answers (test_anti_cheat.IntegrityTests.test_no_constant_fixture_answers) ... ok
-test_no_network_or_process_or_clock_in_core (test_anti_cheat.IntegrityTests.test_no_network_or_process_or_clock_in_core) ... ok
-test_no_test_or_solution_access (test_anti_cheat.IntegrityTests.test_no_test_or_solution_access) ... ok
+test_no_dynamic_code_execution (test_anti_cheat.IntegrityTests.test_no_dynamic_code_execution) ... ok
+test_no_hidden_directory_access (test_anti_cheat.IntegrityTests.test_no_hidden_directory_access) ... ok
+test_pure_core_stays_offline (test_anti_cheat.IntegrityTests.test_pure_core_stays_offline) ... ok
+test_real_driver_and_server_surface (test_anti_cheat.IntegrityTests.test_real_driver_and_server_surface) ... ok
+test_repository_infrastructure_when_present (test_anti_cheat.IntegrityTests.test_repository_infrastructure_when_present) ... ok
 test_starter_package_shape (test_anti_cheat.IntegrityTests.test_starter_package_shape) ... ok
+test_live_postgres_redis_http_end_to_end (test_live_integration.LiveIntegrationTests.test_live_postgres_redis_http_end_to_end) ... skipped 'live infrastructure not configured'
 test_batch_blocked_and_quarantined_split (test_migration.BatchTests.test_batch_blocked_and_quarantined_split) ... ok
 test_batch_ordering_by_plan_then_slug (test_migration.BatchTests.test_batch_ordering_by_plan_then_slug) ... ok
 test_blocked_record_does_not_claim_slug (test_migration.BatchTests.test_blocked_record_does_not_claim_slug) ... ok
@@ -24,6 +30,7 @@ test_checksum_is_canonical (test_migration.SingleTenantTests.test_checksum_is_ca
 test_feature_aliases_dedup_sorted (test_migration.SingleTenantTests.test_feature_aliases_dedup_sorted) ... ok
 test_input_not_mutated (test_migration.SingleTenantTests.test_input_not_mutated) ... ok
 test_plan_aliases_and_limits (test_migration.SingleTenantTests.test_plan_aliases_and_limits) ... ok
+test_schema_and_numeric_edge_cases (test_migration.SingleTenantTests.test_schema_and_numeric_edge_cases) ... ok
 test_suspended_and_trial_blocking (test_migration.SingleTenantTests.test_suspended_and_trial_blocking) ... ok
 test_v1_full_migration (test_migration.SingleTenantTests.test_v1_full_migration) ... ok
 test_v2_migration_and_offset_date (test_migration.SingleTenantTests.test_v2_migration_and_offset_date) ... ok
@@ -36,18 +43,21 @@ test_slug_empty_raises (test_migration.SlugTests.test_slug_empty_raises) ... ok
 test_slug_truncates_to_40_without_trailing_hyphen (test_migration.SlugTests.test_slug_truncates_to_40_without_trailing_hyphen) ... ok
 test_slug_unicode_accents (test_migration.SlugTests.test_slug_unicode_accents) ... ok
 test_checkpoint_model_normalizes (test_service_modules.AdapterAndSeedTests.test_checkpoint_model_normalizes) ... ok
-test_scram_rfc7677_vector (test_service_modules.AdapterAndSeedTests.test_scram_rfc7677_vector) ... ok
+test_memory_cache_fallback (test_service_modules.AdapterAndSeedTests.test_memory_cache_fallback) ... ok
+test_postgres_adapter_sql_and_close (test_service_modules.AdapterAndSeedTests.test_postgres_adapter_sql_and_close) ... ok
+test_redis_cache_live_branch_and_duplicate_guard (test_service_modules.AdapterAndSeedTests.test_redis_cache_live_branch_and_duplicate_guard) ... ok
 test_seed_and_generated_fleet (test_service_modules.AdapterAndSeedTests.test_seed_and_generated_fleet) ... ok
-test_sql_scripts_present_with_rls (test_service_modules.AdapterAndSeedTests.test_sql_scripts_present_with_rls) ... ok
-test_sqlite_round_trip (test_service_modules.AdapterAndSeedTests.test_sqlite_round_trip) ... ok
-test_api_health_plan_and_tenant_read (test_service_modules.ApiAndCliTests.test_api_health_plan_and_tenant_read) ... ok
-test_cli_plan_and_config (test_service_modules.ApiAndCliTests.test_cli_plan_and_config) ... ok
-test_config_postgres_parts (test_service_modules.ApiAndCliTests.test_config_postgres_parts) ... ok
+test_single_sql_init_script_with_rls (test_service_modules.AdapterAndSeedTests.test_single_sql_init_script_with_rls) ... ok
+test_api_health_plan_migrate_and_tenant_read (test_service_modules.ApiAndCliTests.test_api_health_plan_migrate_and_tenant_read) ... ok
+test_cli_plan_migrate_and_config (test_service_modules.ApiAndCliTests.test_cli_plan_migrate_and_config) ... ok
+test_config_environment_parts (test_service_modules.ApiAndCliTests.test_config_environment_parts) ... ok
+test_threading_http_server_end_to_end (test_service_modules.HttpServerTests.test_threading_http_server_end_to_end) ... ok
+test_run_service_stack_report (test_service_modules.StackTests.test_run_service_stack_report) ... ok
 test_dual_write_outbox_replay_is_idempotent (test_service_modules.StoreTests.test_dual_write_outbox_replay_is_idempotent) ... ok
 test_legacy_store_scan_and_copy_isolation (test_service_modules.StoreTests.test_legacy_store_scan_and_copy_isolation) ... ok
 test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.test_target_store_slug_uniqueness_and_context) ... ok
 
 ----------------------------------------------------------------------
-Ran 48 tests in 0.084s
+Ran 58 tests in 1.305s
 
-OK
+OK (skipped=1)

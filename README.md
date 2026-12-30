@@ -1,64 +1,83 @@
 # SaaS multi-tenant migration, Harbor task 16828
 
-A verification first Harbor task. The acceptance behaviors are stated in
-instruction.md as exact, offline checkable rules, and the verifier proves
-them with a behavior test suite: the unmodified starter (nop) fails, the
-reference repair passes, and a second, structurally different
-implementation also passes. That oracle and nop contrast is the point of
-the layout.
+Version v3.0.0. A verification first Harbor task. The acceptance
+behaviors are stated in instruction.md as exact contract rules, and
+the verifier proves them with a behavior suite plus live
+infrastructure checks: the unmodified starter fails, the reference
+repair passes, and a second, structurally different implementation
+also passes. That oracle and nop contrast is the point of the layout.
 
-The domain is a synthetic SaaS tenant fleet migrating from schema v1 and
-v2 to v3. The starter is a real service package, not a single file: the
-migrate.py facade delegates to tenant_service modules for catalog and
-schema data, normalization, validation, the cutover gate, reconciliation,
-legacy and target stores, dual write with an outbox, checkpointed
-backfill, tenant context isolation, an API layer, a CLI, and a database
-adapter, plus SQL scripts for the Postgres schema, row level security
-policy, outbox, and seed data. The hard parts interlock: slug
-normalization feeds duplicate detection, plan aliases feed quota limits
-and batch ordering, trial and suspension state feed blocking, blocked
-records must not claim slugs, and checkpoint resume must skip finished
-tenants without losing unknown ids. Rollback inverts the recorded steps
-in reverse order. The starter defects sit in that coupling, in
-normalization, validation, the cutover gate, the checksum, and the batch
-layer.
+The domain is a synthetic SaaS tenant fleet migrating from schema v1
+and v2 to v3. The starter is a service package, not a single file:
+the migrate.py facade and entry point delegate to tenant_service
+modules for catalog and schema data, normalization, validation, the
+cutover gate, reconciliation, legacy and target stores, dual write
+with an outbox, checkpointed backfill, tenant context isolation,
+Postgres persistence through pg8000, Redis caching through redis-py,
+an HTTP API on ThreadingHTTPServer, a CLI, and seed data. The hard
+parts interlock: slug normalization feeds duplicate detection, plan
+aliases feed quota limits and batch ordering, trial and suspension
+state feed blocking, blocked records must not claim slugs, and
+checkpoint resume must skip finished tenants without losing unknown
+ids. Rollback inverts the recorded steps in reverse order. Live
+migration writes migrated tenants to Postgres under row level
+security, records outbox and audit rows, stores the checkpoint
+union, and caches tenant JSON in Redis with a TTL and an index set.
 
-The two shipped solutions use different strategies. The reference patch
-repairs the coupled modules in place. The alternative patch replaces the
-facade with a self contained table driven engine and leaves the service
-package untouched. Both pass the same suite, which is the evidence that
-the tests pin the contract rather than one implementation shape.
+The two shipped solutions use different strategies. The reference
+patch repairs the coupled contract modules in place. The alternative
+patch replaces the engine with a table driven checker chain while
+the facade, service stack, HTTP callback, persistence, and cache
+layers stay in place. Both pass the same offline suite and the same
+live compose suite, which is the evidence that the tests pin the
+contract rather than one implementation shape.
 
 Layout:
 
-1. instruction.md states the full contract and reason codes.
-2. workspace/verify-tenant-migration holds the starter service, seed
-   fleet, and SQL scripts.
-3. tests holds the behavior suite, integrity checks, and service layer
-   tests, stdlib unittest only.
-4. solution holds solve.sh, apply_patch.py, reference.patch, and
+1. instruction.md states the full contract, HTTP routes, and the
+   database and cache behavior.
+2. workspace/verify-tenant-migration holds the starter service.
+3. db/init holds the single Postgres init script with legacy tables,
+   the v3 target table, row level security, outbox, checkpoints,
+   audit, and synthetic seed rows.
+4. fixtures holds the synthetic seed fleet.
+5. requirements.lock locks pg8000, redis, and their transitive
+   dependencies.
+6. tests holds the behavior suite, integrity checks, service layer
+   tests, and live integration tests.
+7. solution holds solve.sh, apply_patch.py, reference.patch, and
    alt_impl.patch. Set ALT=1 to apply the alternative implementation.
-5. milestones and checkpoints hold the M1 to M4 dependency graph, replay
-   expectations, and the measured trace.
-6. audit holds verify_all.sh plus mutation, negative control, milestone,
-   and SPDX scripts with their recorded outputs.
+8. milestones and checkpoints hold the M1 to M4 dependency graph and
+   replay expectations with per checkpoint verify scripts.
+9. audit holds verify_all.sh plus mutation, negative control,
+   milestone, and SPDX scripts with their recorded outputs.
 
-Verify offline in a sandbox with no Docker and no network:
+Verify offline with the locked drivers installed:
 
+    pip install --no-cache-dir -r requirements.lock
     bash audit/verify_all.sh
 
-That runs nop, oracle, and alt cases, six negative controls, the
-mutation suite, milestone replay, and the SPDX scan, then rebuilds and
-checks audit/SHA256SUMS. Patch application is pure Python, so no patch
-or git binary is required. Containerized runs use the pinned Dockerfile
-and docker-compose.yml: Postgres and cache services with health checks
-and init scripts sit beside the solve service, which mounts only the
-workspace and the instruction, so a solver cannot see tests, solution,
-checkpoints, or audit. The Dockerfile likewise copies only the starter
-workspace and instruction.md into the solver image. Tests for this
-delivery were run offline in the author sandbox; no Docker build timing
-is claimed.
+That runs nop, oracle, and alt cases, negative controls, the
+mutation suite, milestone replay, and the SPDX scan, then rebuilds
+and checks audit/SHA256SUMS. Patch application is pure Python, so no
+patch or git binary is required for the offline audit.
 
-Everything is synthetic and standard library only, with permissive
-licenses throughout. See LICENSE_AND_PROVENANCE.md for the SPDX table
-and the AI training and evaluation grant.
+Verify live with Docker Compose:
+
+    docker compose up -d --build --force-recreate db cache api && docker compose run --rm --build verify
+
+Compose starts Postgres 16.4, Redis 7.2, and the API service on an
+internal bridge network, waits for their health checks, then runs
+the full unittest suite in the verify service with
+REQUIRE_LIVE_INFRA=1. The live tests connect directly with pg8000,
+redis-py, and urllib to check database rows and table structure,
+Redis keys, TTL, and command growth, and HTTP end to end behavior.
+The solve service mounts only the starter workspace, db/init,
+fixtures, and instruction.md, so a solver cannot see tests,
+solution, checkpoints, audit, or milestones. The Dockerfile likewise
+packages only requirements.lock, the starter workspace, db/init,
+fixtures, and instruction.md.
+
+Everything is synthetic, with permissive licenses throughout. See
+LICENSE_AND_PROVENANCE.md for the dependency inventory and the AI
+training and evaluation grant.

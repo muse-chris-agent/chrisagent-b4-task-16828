@@ -1,11 +1,11 @@
 """Tenant isolation context and row level security helpers.
 
-Every store operation runs inside a TenantContext. The context carries the
-tenant id that the database session variable ``app.tenant_id`` is set to,
-and the stores refuse to touch a row whose id does not match. That mirrors
-the Postgres row level security policy in the SQL migration scripts, so
-the in-memory stores, the SQLite adapter, and Postgres enforce the same
-isolation rule.
+Every store operation runs inside a TenantContext. The context carries
+the tenant id that the database session setting ``app.tenant_id`` is
+bound to, and the stores refuse to touch a row whose id does not
+match. That mirrors the Postgres row level security policy in the
+database init script, so the in-memory stores and Postgres enforce the
+same isolation rule.
 """
 
 import contextvars
@@ -29,9 +29,11 @@ class TenantContext:
                 "row {} is outside tenant context {}".format(
                     row_id, self.tenant_id))
 
-    def session_sql(self):
-        escaped = self.tenant_id.replace("'", "''")
-        return "SET LOCAL app.tenant_id = '{}'".format(escaped)
+    def set_config_sql(self):
+        return (
+            "SELECT set_config('app.tenant_id', %s, true)",
+            (self.tenant_id,),
+        )
 
     def __repr__(self):
         return "TenantContext({!r}, actor={!r})".format(
@@ -67,15 +69,3 @@ def system_scope(actor="migration-worker"):
         yield actor
     finally:
         _current.reset(token)
-
-
-def rls_policy_sql(table="tenants_v3"):
-    return [
-        "ALTER TABLE {} ENABLE ROW LEVEL SECURITY".format(table),
-        "ALTER TABLE {} FORCE ROW LEVEL SECURITY".format(table),
-        "DROP POLICY IF EXISTS tenant_isolation ON {}".format(table),
-        ("CREATE POLICY tenant_isolation ON {} "
-         "USING (id = current_setting('app.tenant_id', true)) "
-         "WITH CHECK (id = current_setting('app.tenant_id', true))"
-         ).format(table),
-    ]

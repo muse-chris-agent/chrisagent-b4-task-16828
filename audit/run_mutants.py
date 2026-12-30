@@ -77,7 +77,7 @@ MUTANTS = [
     ("bool_seats", PKG + "/validation.py",
      "isinstance(seats, bool) or ", ""),
     ("negative_storage", PKG + "/validation.py",
-     "if raw < 0:", "if False:"),
+     "raw < 0", "raw < -999"),
     ("suspended_block", PKG + "/cutover_gate.py",
      'if status == "suspended":', 'if status == "never":'),
     ("trial_boundary", PKG + "/cutover_gate.py",
@@ -103,12 +103,26 @@ MUTANTS = [
     ("rollback_order", PKG + "/engine.py",
      "for record in reversed(list(migrated)):",
      "for record in list(migrated):"),
+    ("cache_key_prefix", PKG + "/cache_store.py",
+     'key_prefix = "tenant:"', 'key_prefix = "tenantx:"'),
+    ("cache_index_key", PKG + "/cache_store.py",
+     'index_key = "tenants:index"', 'index_key = "tenant:index"'),
+    ("pg_tenant_setting", PKG + "/tenant_context.py",
+     "set_config('app.tenant_id'", "set_config('app.tenant'"),
+    ("api_health_database", PKG + "/api_server.py",
+     '"database": database', '"database": "ok"'),
+    ("config_pg_host_env", PKG + "/config.py",
+     'env.get("PGHOST", "")', 'env.get("PG_HOST", "")'),
+    ("http_status_code", PKG + "/api_server.py",
+     "self.send_response(status)", "self.send_response(200)"),
 ]
 
 
 def build_reference(tmp):
     work = pathlib.Path(tmp) / "ref"
     shutil.copytree(ROOT / "workspace", work / "workspace")
+    shutil.copytree(ROOT / "fixtures", work / "fixtures")
+    shutil.copytree(ROOT / "db", work / "db")
     proc = subprocess.run(
         [sys.executable, str(ROOT / "solution" / "apply_patch.py"),
          "--root", str(work), str(ROOT / "solution" / "reference.patch")],
@@ -121,6 +135,11 @@ def build_reference(tmp):
 def run_suite(work, tmp, label):
     env = dict(os.environ)
     env["APP_DIR"] = str(work / APP_REL)
+    env["FIXTURES_DIR"] = str(work / "fixtures")
+    env["DB_INIT_DIR"] = str(work / "db" / "init")
+    for name in ("REQUIRE_LIVE_INFRA", "PGHOST", "REDIS_HOST",
+                 "API_BASE_URL"):
+        env.pop(name, None)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONPYCACHEPREFIX"] = str(pathlib.Path(tmp) / ("pyc-" + label))
     proc = subprocess.run(
@@ -168,7 +187,7 @@ def main():
         json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print("mutants total={} detected={} kill_rate={} survived={}".format(
         total, detected, report["kill_rate"], report["survived"]))
-    return 0 if report["kill_rate"] >= 0.88 and total >= 28 else 1
+    return 0 if report["kill_rate"] >= 0.95 and total >= 30 else 1
 
 
 if __name__ == "__main__":

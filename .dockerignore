@@ -4,5 +4,6 @@ solution
 checkpoints
 audit
 milestones
+verification
 __pycache__
 *.pyc

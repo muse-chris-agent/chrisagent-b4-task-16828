@@ -1,7 +1,9 @@
-migrate_everything_no_blocking: REJECTED (FAILED (failures=6))
-constant_checksum: REJECTED (FAILED (failures=2))
-no_duplicate_detection: REJECTED (FAILED (failures=2))
-v1_only_partial: REJECTED (FAILED (failures=3, errors=2))
-checkpoint_ignored: REJECTED (FAILED (failures=2))
-naive_starter: REJECTED (FAILED (failures=36, errors=3))
-negative_controls rejected=6/6
+migrate_everything_no_blocking: REJECTED (FAILED (failures=6, skipped=1))
+constant_checksum: REJECTED (FAILED (failures=2, skipped=1))
+no_duplicate_detection: REJECTED (FAILED (failures=2, skipped=1))
+v1_only_partial: REJECTED (FAILED (failures=3, errors=2, skipped=1))
+checkpoint_ignored: REJECTED (FAILED (failures=2, skipped=1))
+api_no_cache_write: REJECTED (FAILED (failures=1, skipped=1))
+health_always_ok: REJECTED (FAILED (failures=1, skipped=1))
+naive_starter: REJECTED (FAILED (failures=40, errors=3, skipped=1))
+negative_controls rejected=8/8

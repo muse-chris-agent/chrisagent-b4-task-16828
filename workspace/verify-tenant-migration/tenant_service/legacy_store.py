@@ -1,9 +1,10 @@
 """Legacy fleet store holding schema v1 and v2 tenant records.
 
-This is the source side of the migration. Records arrive as plain dicts in
-their original shape, keyed by lowercase tenant id, and are handed to the
-engine in stable id order so backfill batches are reproducible. The store
-never mutates a record it was given; reads return deep copies.
+This is the source side of the migration. Records arrive as plain
+dicts in their original shape, keyed by lowercase tenant id, and are
+handed to the engine in stable id order so backfill batches are
+reproducible. The store never mutates a record it was given; reads
+return deep copies.
 """
 
 import copy
@@ -50,11 +51,17 @@ class LegacyStore:
                 break
         return rows
 
+    def all_records(self):
+        return self.scan()
+
     def counts_by_version(self):
         counts = {1: 0, 2: 0}
         for row in self._rows.values():
             counts[version_of(row)] += 1
         return counts
+
+    def clear(self):
+        self._rows.clear()
 
     def __len__(self):
         return len(self._rows)

@@ -1,27 +1,17 @@
 """Reconciliation between legacy rows and migrated target rows.
 
-After a backfill page lands, the reconciler proves the target store holds
-what the engine produced: same ids, same slugs, and a checksum over each
-record core that a second run can recompute byte for byte. The checksum
-is also stored inside each migrated record, so drift between the stored
-row and its provenance block is detectable offline.
-
-The draft checksum hashes the Python repr of the core dict. Repr order
-follows insertion order, so two equal records built through different
-code paths produce different digests. The contract checksum is the
-SHA-256 of the canonical JSON encoding with sorted keys.
+After a backfill page lands, the reconciler proves the target store
+holds what the engine produced: same ids, same slugs, and a checksum
+over each record core that a second run can recompute byte for byte.
+The checksum is also stored inside each migrated record, so drift
+between the stored row and its provenance block is detectable offline.
 """
 
 import hashlib
-import json
 
 
 def record_checksum(core):
     return hashlib.sha256(repr(core).encode("utf-8")).hexdigest()
-
-
-def canonical_json(core):
-    return json.dumps(core, sort_keys=True, separators=(",", ":"))
 
 
 def core_of(record):

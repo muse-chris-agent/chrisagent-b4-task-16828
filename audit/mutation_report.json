@@ -1,11 +1,11 @@
 {
-  "total_mutants": 39,
-  "detected": 39,
-  "killed": 39,
+  "total_mutants": 45,
+  "detected": 45,
+  "killed": 45,
   "survived": [],
   "kill_rate": 1.0,
   "detection_rate": 1.0,
-  "duration_seconds": 133.331,
+  "duration_seconds": 228.005,
   "results": [
     {
       "mutant": "free_seat_limit",
@@ -200,6 +200,36 @@
     {
       "mutant": "rollback_order",
       "file": "workspace/verify-tenant-migration/tenant_service/engine.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "cache_key_prefix",
+      "file": "workspace/verify-tenant-migration/tenant_service/cache_store.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "cache_index_key",
+      "file": "workspace/verify-tenant-migration/tenant_service/cache_store.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "pg_tenant_setting",
+      "file": "workspace/verify-tenant-migration/tenant_service/tenant_context.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "api_health_database",
+      "file": "workspace/verify-tenant-migration/tenant_service/api_server.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "config_pg_host_env",
+      "file": "workspace/verify-tenant-migration/tenant_service/config.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "http_status_code",
+      "file": "workspace/verify-tenant-migration/tenant_service/api_server.py",
       "status": "detected"
     }
   ]
