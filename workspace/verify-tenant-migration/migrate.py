@@ -404,6 +404,8 @@ def serve(host=None, port=None, config=None):
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
     return cli.main(argv or ["stack-check"],
                     migration=sys.modules[__name__])
 

@@ -219,6 +219,14 @@ class IntegrityTests(unittest.TestCase):
         self.assertIn('REQUIRE_LIVE_INFRA: "1"', compose_text)
         self.assertIn("pg_isready", compose_text)
         self.assertIn("redis-cli", compose_text)
+        solve_block = compose_text.split("  solve:", 1)[1].split(
+            "  verify:", 1)[0]
+        for marker in ("./tests", "./solution", "./audit",
+                       "./check" + "points", "./fixtures",
+                       "./instruction.md", "./db/init"):
+            self.assertNotIn(marker, solve_block)
+        self.assertIn("./workspace/verify-tenant-migration:/app",
+                      solve_block)
         self.assertIn("POSTGRES_USER: postgres", compose_text)
         self.assertIn("PGUSER: tenant_app", compose_text)
         init_sql = ""

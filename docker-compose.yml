@@ -83,9 +83,6 @@ services:
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./workspace/verify-tenant-migration:/app
-      - ./db/init:/app/db/init:ro
-      - ./fixtures:/app/fixtures:ro
-      - ./instruction.md:/app/instruction.md:ro
     networks:
       - tenant_net
   verify:
@@ -117,10 +114,6 @@ services:
     volumes:
       - ./workspace/verify-tenant-migration:/app
       - ./tests:/app/tests:ro
-      - ./requirements.lock:/app/requirements.lock:ro
-      - ./Dockerfile:/app/Dockerfile:ro
-      - ./docker-compose.yml:/app/docker-compose.yml:ro
-      - ./checkpoints:/app/checkpoints:ro
       - ./db/init:/app/db/init:ro
       - ./fixtures:/app/fixtures:ro
       - ./instruction.md:/app/instruction.md:ro

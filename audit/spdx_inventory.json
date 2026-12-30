@@ -49,6 +49,7 @@
     "re",
     "redis",
     "shutil",
+    "socket",
     "subprocess",
     "sys",
     "tempfile",

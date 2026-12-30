@@ -8,6 +8,9 @@ behavior suite, and live infrastructure is pinned separately.
 
 import io
 import json
+import socket
+import subprocess
+import time
 import os
 import pathlib
 import sys
@@ -474,6 +477,48 @@ class HttpServerTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=3)
+
+    def test_script_serve_entrypoint_stays_up(self):
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        env = dict(os.environ)
+        for key in ("PGHOST", "REDIS_HOST", "REQUIRE_LIVE_INFRA"):
+            env.pop(key, None)
+        env["FIXTURES_DIR"] = str(FIXTURES_DIR)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        proc = subprocess.Popen(
+            [sys.executable, "-B", "migrate.py", "serve",
+             "--host", "127.0.0.1", "--port", str(port)],
+            cwd=str(APP_DIR), env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            deadline = time.time() + 10
+            health = None
+            while time.time() < deadline:
+                self.assertIsNone(
+                    proc.poll(),
+                    "serve entrypoint exited early with code {}".format(
+                        proc.returncode))
+                try:
+                    with urllib.request.urlopen(
+                            "http://127.0.0.1:{}/health".format(port),
+                            timeout=2) as resp:
+                        health = json.loads(resp.read().decode("utf-8"))
+                    break
+                except Exception:
+                    time.sleep(0.2)
+            self.assertIsNotNone(health, "serve entrypoint never answered")
+            self.assertEqual(health["status"], "ok")
+            self.assertIsNone(proc.poll(), "serve process must stay up")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
 
 
 class StackTests(unittest.TestCase):
