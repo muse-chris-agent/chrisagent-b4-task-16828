@@ -168,8 +168,15 @@ def main(argv=None):
                        "redis-cli"):
             if marker not in text:
                 problems.append("compose marker missing: {}".format(marker))
-        if "network_mode: " + "none" in text:
-            problems.append("compose disables networking for a service")
+        if text.count("network_mode: " + "none") != 1:
+            problems.append(
+                "compose must isolate exactly the solve service")
+        solve_block = ""
+        if "  solve:" in text and "  verify:" in text:
+            solve_block = text.split("  solve:", 1)[1].split(
+                "  verify:", 1)[0]
+        if "network_mode: " + "none" not in solve_block:
+            problems.append("solve service is not network isolated")
 
     skip_names = {"spdx_scan.py", "SHA256SUMS", "compliance_scan.txt",
                   "spdx_inventory.json"}

@@ -35,10 +35,10 @@ Checks performed:
    reconciler, engine, cache, tenant context, API, config, and HTTP
    status handling. The recorded kill rate must stay at or above
    0.95 with at least 30 mutants.
-5. The solve service in docker-compose.yml mounts only the starter
-   workspace, db/init, fixtures, and instruction.md. Tests,
-   solution, checkpoints, audit, and milestones are not present in
-   that service. The Dockerfile packages only requirements.lock,
+5. The solve service in docker-compose.yml is network isolated
+   with network_mode none and mounts only the starter workspace.
+   Tests, solution, checkpoints, audit, and milestones are not
+   present in that service, and it cannot reach the live services. The Dockerfile packages only requirements.lock,
    the starter workspace, db/init, fixtures, and instruction.md, so
    a solver cannot read the verifier while working.
 6. Fixtures are synthetic with example.test addresses. The SPDX scan

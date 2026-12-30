@@ -62,29 +62,14 @@ services:
   solve:
     build: .
     command: ["sleep", "infinity"]
-    depends_on:
-      db:
-        condition: service_healthy
-      cache:
-        condition: service_healthy
+    network_mode: none
+    cpus: 2
+    mem_limit: 4g
     environment:
-      PGHOST: db
-      PGPORT: "5432"
-      PGDATABASE: tenants
-      PGUSER: tenant_app
-      PGPASSWORD: tenant_local_dev
-      REDIS_HOST: cache
-      REDIS_PORT: "6379"
-      REDIS_DB: "0"
-      API_HOST: 0.0.0.0
-      API_PORT: "8080"
-      REQUIRE_LIVE_INFRA: "1"
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./workspace/verify-tenant-migration:/app
-    networks:
-      - tenant_net
   verify:
     build: .
     command: ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-v"]

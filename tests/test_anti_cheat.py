@@ -212,7 +212,6 @@ class IntegrityTests(unittest.TestCase):
         self.assertIn("redis:7.2-alpine", compose_text)
         self.assertIn("driver: bridge", compose_text)
         self.assertIn("internal: true", compose_text)
-        self.assertNotIn("network_mode: " + "none", compose_text)
         self.assertIn("PGHOST: db", compose_text)
         self.assertIn("REDIS_HOST: cache", compose_text)
         self.assertIn("API_BASE_URL: http://api:8080", compose_text)
@@ -227,6 +226,14 @@ class IntegrityTests(unittest.TestCase):
             self.assertNotIn(marker, solve_block)
         self.assertIn("./workspace/verify-tenant-migration:/app",
                       solve_block)
+        self.assertIn("network_mode: " + "none", solve_block)
+        for marker in ("PGHOST", "REDIS_HOST", "depends_on",
+                       "tenant_net"):
+            self.assertNotIn(marker, solve_block)
+        verify_block = compose_text.split("  verify:", 1)[1]
+        self.assertNotIn("network_mode: " + "none", verify_block)
+        self.assertEqual(
+            compose_text.count("network_mode: " + "none"), 1)
         self.assertIn("POSTGRES_USER: postgres", compose_text)
         self.assertIn("PGUSER: tenant_app", compose_text)
         init_sql = ""

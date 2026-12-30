@@ -72,9 +72,10 @@ the full unittest suite in the verify service with
 REQUIRE_LIVE_INFRA=1. The live tests connect directly with pg8000,
 redis-py, and urllib to check database rows and table structure,
 Redis keys, TTL, and command growth, and HTTP end to end behavior.
-The solve service mounts only the starter workspace, db/init,
-fixtures, and instruction.md, so a solver cannot see tests,
-solution, checkpoints, audit, or milestones. The Dockerfile likewise
+The solve service is network isolated with network_mode none and
+mounts only the starter workspace, so a solver cannot see tests,
+solution, checkpoints, audit, or milestones, and cannot reach the
+live services while working. The Dockerfile likewise
 packages only requirements.lock, the starter workspace, db/init,
 fixtures, and instruction.md.
 

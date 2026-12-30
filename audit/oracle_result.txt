@@ -62,6 +62,6 @@ test_legacy_store_scan_and_copy_isolation (test_service_modules.StoreTests.test_
 test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.test_target_store_slug_uniqueness_and_context) ... ok
 
 ----------------------------------------------------------------------
-Ran 59 tests in 2.518s
+Ran 59 tests in 2.513s
 
 OK (skipped=1)
