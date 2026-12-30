@@ -1,8 +1,9 @@
-imports_found: ast, copy, datetime, hashlib, importlib, json, os, pathlib, random, re, shutil, subprocess, sys, tempfile, time, unittest
+imports_found: argparse, ast, base64, contextlib, contextvars, copy, dataclasses, datetime, hashlib, hmac, importlib, io, json, os, pathlib, random, re, shutil, socket, sqlite3, struct, subprocess, sys, tempfile, tenant_service, time, unittest
 third_party_imports: none
 runtime_dependencies: none, Python standard library only
-licenses: MIT for task code, PSF-2.0 for Python base image
-banned GPL/AGPL/LGPL/MPL dependencies: none
+licenses: MIT task code, PSF-2.0 Python, PostgreSQL database, BSD-3-Clause cache, blessing SQLite
+banned GPL/AGPL/LGPL/SSPL/MPL dependencies: none
 credential pattern scan: clean
 real customer data or PII: none, synthetic example.test fixtures
+banned punctuation scan: clean
 result: PASS

@@ -1,6 +1,7 @@
 migrate_everything_no_blocking: REJECTED (FAILED (failures=6))
-constant_checksum: REJECTED (FAILED (failures=3))
+constant_checksum: REJECTED (FAILED (failures=2))
 no_duplicate_detection: REJECTED (FAILED (failures=2))
 v1_only_partial: REJECTED (FAILED (failures=3, errors=2))
-slug_only_naive: REJECTED (FAILED (failures=44, errors=2))
-negative_controls rejected=5/5
+checkpoint_ignored: REJECTED (FAILED (failures=2))
+naive_starter: REJECTED (FAILED (failures=36, errors=3))
+negative_controls rejected=6/6

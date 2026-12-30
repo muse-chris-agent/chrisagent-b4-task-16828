@@ -2,35 +2,61 @@
   "python": "3.12",
   "runtime_dependencies": [],
   "imports_found": [
+    "argparse",
     "ast",
+    "base64",
+    "contextlib",
+    "contextvars",
     "copy",
+    "dataclasses",
     "datetime",
     "hashlib",
+    "hmac",
     "importlib",
+    "io",
     "json",
     "os",
     "pathlib",
     "random",
     "re",
     "shutil",
+    "socket",
+    "sqlite3",
+    "struct",
     "subprocess",
     "sys",
     "tempfile",
+    "tenant_service",
     "time",
     "unittest"
   ],
   "third_party_imports": [],
   "dependencies": [
     {
+      "name": "this task code and fixtures",
+      "spdx": "MIT"
+    },
+    {
       "name": "python:3.12.7-slim-bookworm (container base)",
-      "license": "PSF-2.0",
       "spdx": "PSF-2.0"
     },
     {
-      "name": "this task code and fixtures",
-      "license": "MIT",
-      "spdx": "MIT"
+      "name": "postgres:16-alpine (compose database)",
+      "spdx": "PostgreSQL"
+    },
+    {
+      "name": "redis:7.2-alpine (compose cache)",
+      "spdx": "BSD-3-Clause"
+    },
+    {
+      "name": "SQLite via Python sqlite3 module",
+      "spdx": "blessing"
     }
   ],
-  "banned_license_dependencies": []
+  "banned_license_dependencies": [],
+  "image_pins": [
+    "python:3.12.7-slim-bookworm",
+    "postgres:16-alpine",
+    "redis:7.2-alpine"
+  ]
 }

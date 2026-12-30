@@ -1,21 +1,45 @@
+diff --git a/workspace/verify-tenant-migration/migrate.py b/workspace/verify-tenant-migration/migrate.py
+index 2770700..2034d75 100644
 --- a/workspace/verify-tenant-migration/migrate.py
 +++ b/workspace/verify-tenant-migration/migrate.py
-@@ -1,64 +1,253 @@
--"""Naive first draft of the tenant migration. Known to be incomplete."""
+@@ -1,58 +1,338 @@
+-"""Public facade for the tenant migration contract.
+-
+-The verifier and the service entry points import this module. It loads
+-the tenant_service package that sits next to it and re-exports the five
+-contract functions, so the implementation can live in focused modules
+-while the public surface stays exactly as the instruction states.
+-
+-Acceptance behaviors are proven offline: a migrated record carries a
+-sha256 checksum over its core, blocked and quarantined rows split by
+-reason code, duplicates resolve in id order, and checkpoint resume skips
+-finished tenants. The starter implementation behind this facade is a
+-first draft with known coupled defects in normalization, validation, the
+-cutover gate, reconciliation, and batch handling.
 +"""Alternative tenant migration implementation, table driven style.
 +
-+Same contract as the task instruction, different internal structure:
-+records are first flattened into a row dict, validated by a chain of
-+small checker functions, then rendered into the v3 shape.
-+"""
++Same contract as the task instruction, different internal structure from
++the service package: each record is flattened into a Row, pushed through
++a chain of small checker functions in precedence order, then rendered
++into the v3 shape. The package modules are left untouched by this
++strategy, which proves the verifier pins behavior, not code shape.
++Deterministic and offline. The now argument is the only time source.
+ """
  
++import copy
  import hashlib
+-import pathlib
+-import sys
 +import json
 +import unicodedata
 +from dataclasses import dataclass, field
 +from datetime import datetime, timezone
-+
-+LIMIT_TABLE = [("free", 5, 10), ("pro", 50, 500), ("enterprise", 1000, 10000)]
+ 
+-_HERE = str(pathlib.Path(__file__).resolve().parent)
+-if _HERE not in sys.path:
+-    sys.path.insert(0, _HERE)
++LIMIT_TABLE = [("free", 5, 10), ("pro", 50, 500),
++               ("enterprise", 1000, 10000)]
 +LIMITS = {name: (seats, gb) for name, seats, gb in LIMIT_TABLE}
 +RANK = {"enterprise": 0, "pro": 1, "free": 2}
 +ALIASES = {"starter": "free", "business": "pro", "ent": "enterprise"}
@@ -27,9 +51,31 @@
 +}
 +REGIONS = ("eu-west", "us-east", "ap-south")
 +STATUSES = ("active", "trial", "suspended")
-+BLOCK_CODES = ("blocked_suspended", "blocked_trial_expired", "blocked_over_quota")
-+
-+
++BLOCK_CODES = ("blocked_suspended", "blocked_trial_expired",
++               "blocked_over_quota")
++LAYOUTS = {
++    1: (["tenant_id", "name", "plan", "region", "users", "storage_mb",
++         "addons", "status", "created_at", "owner_email"],
++        "tenant_id", "name", "name", "users", "storage_mb", "addons"),
++    2: (["tenant_id", "slug", "display_name", "plan", "region",
++         "seats_used", "storage_gb", "features", "status", "created_at",
++         "owner_email"],
++        "tenant_id", "slug", "display_name", "seats_used", "storage_gb",
++        "features"),
++    3: (["id", "slug", "display_name", "plan", "region", "seats_used",
++         "storage_gb", "features", "status", "created_at", "owner_email"],
++        "id", "slug", "display_name", "seats_used", "storage_gb",
++        "features"),
++}
++DEFAULT_NOW = "2026-01-01T00:00:00Z"
+ 
+-from tenant_service.engine import migrate_batch as _migrate_batch
+-from tenant_service.engine import migrate_tenant as _migrate_tenant
+-from tenant_service.engine import plan_migration as _plan_migration
+-from tenant_service.engine import rollback_plan as _rollback_plan
+-from tenant_service.normalization import normalize_slug as _normalize_slug
+ 
+-DEFAULT_NOW = "2026-01-01T00:00:00Z"
 +@dataclass
 +class Row:
 +    version: int
@@ -39,11 +85,11 @@
 +    seats: object = None
 +    storage: object = None
 +    feature_list: object = None
-+    extra: dict = field(default_factory=dict)
++    checked: dict = field(default_factory=dict)
  
  
  def normalize_slug(raw):
--    return str(raw).strip().lower().replace(" ", "-")
+-    return _normalize_slug(raw)
 +    if not isinstance(raw, str):
 +        raise ValueError("invalid_name")
 +    plain = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore")
@@ -63,14 +109,14 @@
 +    return slug
 +
 +
-+def _ts(value):
++def _moment(value):
 +    text = str(value).strip()
 +    if text.endswith(("Z", "z")):
 +        text = text[:-1] + "+00:00"
-+    moment = datetime.fromisoformat(text)
-+    if moment.tzinfo is None:
-+        moment = moment.replace(tzinfo=timezone.utc)
-+    return moment.astimezone(timezone.utc)
++    parsed = datetime.fromisoformat(text)
++    if parsed.tzinfo is None:
++        parsed = parsed.replace(tzinfo=timezone.utc)
++    return parsed.astimezone(timezone.utc)
 +
 +
 +def _flatten(record):
@@ -82,213 +128,253 @@
 +        version = record["schema"]
 +    else:
 +        raise ValueError("invalid_record")
-+    layout = {
-+        1: (["tenant_id", "name", "plan", "region", "users", "storage_mb",
-+             "addons", "status", "created_at", "owner_email"],
-+            "tenant_id", "name", "name", "users", "storage_mb", "addons"),
-+        2: (["tenant_id", "slug", "display_name", "plan", "region",
-+             "seats_used", "storage_gb", "features", "status", "created_at",
-+             "owner_email"],
-+            "tenant_id", "slug", "display_name", "seats_used", "storage_gb",
-+            "features"),
-+        3: (["id", "slug", "display_name", "plan", "region", "seats_used",
-+             "storage_gb", "features", "status", "created_at", "owner_email"],
-+            "id", "slug", "display_name", "seats_used", "storage_gb",
-+            "features"),
-+    }[version]
-+    required, id_key, slug_key, display_key, seats_key, storage_key, feat_key = layout
++    required, id_key, slug_key, display_key, seats_key, storage_key, \
++        feat_key = LAYOUTS[version]
 +    for key in required:
 +        if key not in record or (isinstance(record[key], str)
 +                                 and record[key].strip() == ""):
 +            raise ValueError("missing_field")
 +    row = Row(version=version, slug_source=record[slug_key],
 +              display=record[display_key], seats=record[seats_key],
-+              storage=record[storage_key], feature_list=record[feat_key])
-+    if not isinstance(record[id_key], str) or record[id_key].strip() == "":
++              storage=record[storage_key],
++              feature_list=record[feat_key])
++    if not isinstance(record[id_key], str) \
++            or record[id_key].strip() == "":
 +        raise ValueError("missing_field")
 +    row.rid = record[id_key].strip().lower()
 +    if not isinstance(row.display, str) or row.display.strip() == "":
 +        raise ValueError("missing_field")
 +    return row
- 
- 
- def migrate_tenant(record, now="2026-01-01T00:00:00Z"):
--    plan = str(record.get("plan", "free")).lower()
--    out = {
--        "id": str(record.get("tenant_id", record.get("id", ""))).lower(),
--        "slug": normalize_slug(record.get("name", record.get("slug", ""))),
--        "display_name": str(record.get("name", record.get("display_name", ""))).strip(),
--        "plan": plan,
--        "region": str(record.get("region", "")).lower(),
--        "schema_version": 3,
--        "seats_used": record.get("users", record.get("seats_used", 0)),
--        "seats_limit": 50,
--        "storage_gb": round(record.get("storage_mb", 0) / 1000, 3),
--        "storage_limit_gb": 500,
--        "features": list(record.get("addons", record.get("features", []))),
--        "status": str(record.get("status", "active")).lower(),
--        "created_at": record.get("created_at", ""),
--        "owner_email": str(record.get("owner_email", "")).lower(),
--    }
--    out["migration"] = {
--        "from_version": record.get("schema", 3),
--        "steps": ["v1_to_v2", "v2_to_v3"],
--        "checksum": hashlib.sha256(repr(out).encode()).hexdigest(),
-+    row = _flatten(record)
-+    slug = normalize_slug(row.slug_source)
-+    display = " ".join(row.display.split())
 +
-+    plan_text = record["plan"].strip().lower() if isinstance(record["plan"], str) else ""
-+    plan = ALIASES.get(plan_text, plan_text)
++
++def _check_plan(row, record):
++    raw = record["plan"]
++    plan = ALIASES.get(raw.strip().lower(), raw.strip().lower()) \
++        if isinstance(raw, str) else ""
 +    if plan not in LIMITS:
 +        raise ValueError("invalid_plan")
-+    region = record["region"].strip().lower() if isinstance(record["region"], str) else ""
++    row.checked["plan"] = plan
++
++
++def _check_region(row, record):
++    raw = record["region"]
++    region = raw.strip().lower() if isinstance(raw, str) else ""
 +    if region not in REGIONS:
 +        raise ValueError("invalid_region")
-+    status = record["status"].strip().lower() if isinstance(record["status"], str) else ""
++    row.checked["region"] = region
++
++
++def _check_status(row, record):
++    raw = record["status"]
++    status = raw.strip().lower() if isinstance(raw, str) else ""
 +    if status not in STATUSES:
 +        raise ValueError("invalid_status")
-+    if type(row.seats) is not int or row.seats < 0:
-+        raise ValueError("invalid_seats")
-+    if type(row.storage) not in (int, float) or row.storage < 0:
-+        raise ValueError("invalid_storage")
-+    storage_gb = round(row.storage / 1024, 3) if row.version == 1 else round(float(row.storage), 3)
++    row.checked["status"] = status
 +
-+    email = record["owner_email"].strip().lower() if isinstance(record["owner_email"], str) else ""
-+    local, at, domain = email.partition("@")
-+    if not at or not local or "." not in domain or any(c.isspace() for c in email) or "@" in domain:
++
++def _check_seats(row, record):
++    if isinstance(row.seats, bool) or not isinstance(row.seats, int) \
++            or row.seats < 0:
++        raise ValueError("invalid_seats")
++
++
++def _check_storage(row, record):
++    if isinstance(row.storage, bool) \
++            or not isinstance(row.storage, (int, float)) \
++            or row.storage < 0:
++        raise ValueError("invalid_storage")
++    if row.version == 1:
++        row.checked["storage_gb"] = round(row.storage / 1024, 3)
++    else:
++        row.checked["storage_gb"] = round(float(row.storage), 3)
++
++
++def _check_email(row, record):
++    raw = record["owner_email"]
++    email = raw.strip().lower() if isinstance(raw, str) else ""
++    local, sep, domain = email.partition("@")
++    if not sep or not local or "@" in domain or "." not in domain \
++            or any(ch.isspace() for ch in email):
 +        raise ValueError("invalid_email")
++    row.checked["email"] = email
++
++
++def _check_created(row, record):
 +    try:
-+        created = _ts(record["created_at"]).strftime("%Y-%m-%dT%H:%M:%SZ")
-+    except Exception:
++        created = _moment(record["created_at"])
++    except (ValueError, TypeError):
 +        raise ValueError("invalid_created_at")
-+    trial_end = None
-+    if status == "trial" and (row.version != 3 or "trial_ends_at" in record):
-+        if record.get("trial_ends_at") in (None, ""):
-+            raise ValueError("missing_trial_end")
-+        try:
-+            trial_end = _ts(record["trial_ends_at"])
-+        except Exception:
-+            raise ValueError("invalid_trial_end")
-+    if not isinstance(row.feature_list, list) or not all(
-+            isinstance(x, str) for x in row.feature_list):
++    row.checked["created_at"] = created.strftime("%Y-%m-%dT%H:%M:%SZ")
++
++
++def _check_trial(row, record):
++    row.checked["trial_end"] = None
++    if row.checked["status"] != "trial":
++        return
++    if row.version == 3 and "trial_ends_at" not in record:
++        return
++    if record.get("trial_ends_at") in (None, ""):
++        raise ValueError("missing_trial_end")
++    try:
++        row.checked["trial_end"] = _moment(record["trial_ends_at"])
++    except (ValueError, TypeError):
++        raise ValueError("invalid_trial_end")
++
++
++def _check_features(row, record):
++    if not isinstance(row.feature_list, list) or any(
++            not isinstance(item, str) for item in row.feature_list):
 +        raise ValueError("invalid_features")
-+    mapped = []
++    mapped = set()
 +    for item in row.feature_list:
 +        key = item.strip().lower()
 +        if key not in FEATURES:
 +            raise ValueError("unknown_feature")
-+        if FEATURES[key] not in mapped:
-+            mapped.append(FEATURES[key])
-+    mapped.sort()
++        mapped.add(FEATURES[key])
++    row.checked["features"] = sorted(mapped)
 +
++
++CHECKERS = [_check_plan, _check_region, _check_status, _check_seats,
++            _check_storage, _check_email, _check_created, _check_trial,
++            _check_features]
+ 
+ 
+ def migrate_tenant(record, now=DEFAULT_NOW):
+-    return _migrate_tenant(record, now=now)
++    row = _flatten(record)
++    slug = normalize_slug(row.slug_source)
++    display_name = " ".join(row.display.split())
++    for checker in CHECKERS:
++        checker(row, record)
++    plan = row.checked["plan"]
 +    seats_limit, storage_limit = LIMITS[plan]
-+    if status == "suspended":
++    if row.checked["status"] == "suspended":
 +        raise ValueError("blocked_suspended")
-+    if status == "trial" and trial_end is not None and trial_end <= _ts(now):
++    trial_end = row.checked["trial_end"]
++    if trial_end is not None and trial_end <= _moment(now):
 +        raise ValueError("blocked_trial_expired")
-+    if row.seats > seats_limit or storage_gb > storage_limit:
++    if row.seats > seats_limit \
++            or row.checked["storage_gb"] > storage_limit:
 +        raise ValueError("blocked_over_quota")
-+
 +    core = {
-+        "created_at": created, "display_name": display, "features": mapped,
-+        "id": row.rid, "owner_email": email, "plan": plan, "region": region,
-+        "schema_version": 3, "seats_limit": seats_limit,
-+        "seats_used": row.seats, "slug": slug, "status": status,
-+        "storage_gb": storage_gb, "storage_limit_gb": storage_limit,
-     }
--    return out
-+    digest = hashlib.sha256(json.dumps(
-+        core, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
++        "id": row.rid,
++        "slug": slug,
++        "display_name": display_name,
++        "plan": plan,
++        "region": row.checked["region"],
++        "schema_version": 3,
++        "seats_used": row.seats,
++        "seats_limit": seats_limit,
++        "storage_gb": row.checked["storage_gb"],
++        "storage_limit_gb": storage_limit,
++        "features": row.checked["features"],
++        "status": row.checked["status"],
++        "created_at": row.checked["created_at"],
++        "owner_email": row.checked["email"],
++    }
++    canonical = json.dumps(core, sort_keys=True, separators=(",", ":"))
 +    steps = {1: ["v1_to_v2", "v2_to_v3"], 2: ["v2_to_v3"], 3: []}[row.version]
-+    return {**core, "migration": {"checksum": digest, "from_version": row.version,
-+                                  "steps": steps}}
++    result = dict(core)
++    result["migration"] = {
++        "from_version": row.version,
++        "steps": steps,
++        "checksum": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
++    }
++    return result
 +
 +
-+def _rid(record):
++def _rid_of(record):
 +    if not isinstance(record, dict):
 +        return ""
-+    value = record.get("tenant_id", record.get("id", ""))
-+    return value.strip().lower() if isinstance(value, str) else ""
++    raw = record.get("tenant_id", record.get("id", ""))
++    return raw.strip().lower() if isinstance(raw, str) else ""
  
  
- def migrate_batch(records, now="2026-01-01T00:00:00Z", checkpoint=None):
--    migrated = [migrate_tenant(r, now=now) for r in records]
+ def migrate_batch(records, now=DEFAULT_NOW, checkpoint=None):
+-    return _migrate_batch(records, now=now, checkpoint=checkpoint)
 +    records = list(records)
-+    already = set()
++    done = set()
 +    if checkpoint and isinstance(checkpoint.get("completed_ids"), list):
-+        already = {str(x).strip().lower() for x in checkpoint["completed_ids"]}
-+    ok, blocked, quarantined, skipped = [], [], [], 0
++        done = {str(item).strip().lower()
++                for item in checkpoint["completed_ids"] if str(item).strip()}
++    eligible, blocked, quarantined = [], [], []
++    skipped = 0
 +    for record in records:
-+        if _rid(record) and _rid(record) in already:
++        rid = _rid_of(record)
++        if rid and rid in done:
 +            skipped += 1
 +            continue
 +        try:
-+            ok.append(migrate_tenant(record, now=now))
++            eligible.append(migrate_tenant(record, now=now))
 +        except ValueError as exc:
-+            bucket = blocked if str(exc) in BLOCK_CODES else quarantined
-+            bucket.append({"id": _rid(record), "reason": str(exc)})
-+    ok.sort(key=lambda item: item["id"])
-+    migrated, seen_ids, seen_slugs = [], set(), set()
-+    stage = []
-+    for item in ok:
-+        if item["id"] in seen_ids:
++            entry = {"id": rid, "reason": str(exc)}
++            if str(exc) in BLOCK_CODES:
++                blocked.append(entry)
++            else:
++                quarantined.append(entry)
++    eligible.sort(key=lambda item: item["id"])
++    survivors, seen = [], set()
++    for item in eligible:
++        if item["id"] in seen:
 +            quarantined.append({"id": item["id"], "reason": "duplicate_id"})
 +        else:
-+            seen_ids.add(item["id"])
-+            stage.append(item)
-+    for item in stage:
++            seen.add(item["id"])
++            survivors.append(item)
++    migrated, seen_slugs = [], set()
++    for item in survivors:
 +        if item["slug"] in seen_slugs:
-+            quarantined.append({"id": item["id"], "reason": "duplicate_slug"})
++            quarantined.append({"id": item["id"],
++                                "reason": "duplicate_slug"})
 +        else:
 +            seen_slugs.add(item["slug"])
 +            migrated.append(item)
-+    migrated.sort(key=lambda item: (RANK[item["plan"]], item["slug"], item["id"]))
-+    blocked.sort(key=lambda e: (e["id"], e["reason"]))
-+    quarantined.sort(key=lambda e: (e["id"], e["reason"]))
-     return {
++    migrated.sort(key=lambda item: (RANK[item["plan"]], item["slug"],
++                                    item["id"]))
++    blocked.sort(key=lambda entry: (entry["id"], entry["reason"]))
++    quarantined.sort(key=lambda entry: (entry["id"], entry["reason"]))
++    return {
++        "migrated": migrated,
 +        "blocked": blocked,
-+        "checkpoint": {"completed_ids": sorted(already | {m["id"] for m in migrated})},
-         "migrated": migrated,
--        "blocked": [],
--        "quarantined": [],
 +        "quarantined": quarantined,
-         "summary": {
-+            "blocked": len(blocked), "migrated": len(migrated),
-+            "noop": len([m for m in migrated if m["migration"]["from_version"] == 3]),
-+            "quarantined": len(quarantined), "skipped_checkpoint": skipped,
-             "total": len(records),
--            "migrated": len(migrated),
--            "blocked": 0,
--            "quarantined": 0,
--            "noop": 0,
--            "skipped_checkpoint": 0,
-         },
--        "checkpoint": {"completed_ids": sorted(r["id"] for r in migrated)},
-     }
++        "summary": {
++            "total": len(records),
++            "migrated": len(migrated),
++            "blocked": len(blocked),
++            "quarantined": len(quarantined),
++            "noop": sum(1 for item in migrated
++                        if item["migration"]["from_version"] == 3),
++            "skipped_checkpoint": skipped,
++        },
++        "checkpoint": {"completed_ids": sorted(
++            done | {item["id"] for item in migrated})},
++    }
  
  
  def rollback_plan(migrated):
--    return [
--        {"id": r["id"], "steps": ["v3_to_v2"], "target_version": 2}
--        for r in migrated
--    ]
-+    back = {"v2_to_v3": "v3_to_v2", "v1_to_v2": "v2_to_v1"}
-+    entries = []
-+    for record in list(migrated)[::-1]:
+-    return _rollback_plan(migrated)
++    inverse = {"v1_to_v2": "v2_to_v1", "v2_to_v3": "v3_to_v2"}
++    plan = []
++    for record in reversed(list(migrated)):
 +        steps = record.get("migration", {}).get("steps", [])
 +        if steps:
-+            entries.append({
++            plan.append({
 +                "id": record["id"],
-+                "steps": [back[s] for s in steps[::-1]],
-+                "target_version": record["migration"].get("from_version"),
++                "steps": [inverse[step] for step in reversed(steps)],
++                "target_version": record["migration"]["from_version"],
 +            })
-+    return entries
++    return plan
  
  
- def plan_migration(records, now="2026-01-01T00:00:00Z"):
--    result = migrate_batch(records, now=now)
-+    import copy
+ def plan_migration(records, now=DEFAULT_NOW):
+-    return _plan_migration(records, now=now)
+-
+-
+-def record_fingerprint(record):
+-    """Stable fingerprint of a record core for operator comparisons."""
+-    core = {key: value for key, value in record.items()
+-            if key != "migration"}
+-    return hashlib.sha256(
+-        repr(sorted(core.items())).encode("utf-8")).hexdigest()
 +    result = migrate_batch(copy.deepcopy(list(records)), now=now)
-     result["dry_run"] = True
-     return result
++    result["dry_run"] = True
++    return result

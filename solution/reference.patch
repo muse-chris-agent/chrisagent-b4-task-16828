@@ -1,281 +1,116 @@
---- a/workspace/verify-tenant-migration/migrate.py
-+++ b/workspace/verify-tenant-migration/migrate.py
-@@ -1,64 +1,314 @@
--"""Naive first draft of the tenant migration. Known to be incomplete."""
-+"""SaaS multi-tenant schema migration engine, v1 and v2 to v3.
+diff --git a/workspace/verify-tenant-migration/tenant_service/cutover_gate.py b/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
+index 3a54ac5..5cc5644 100644
+--- a/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
++++ b/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
+@@ -5,10 +5,9 @@ different question: whether this tenant is allowed to cut over at the
+ injected ``now``. Suspended tenants stay put, expired trials stay put, and
+ tenants over their plan quota stay put until they shrink or upgrade.
  
-+Deterministic and offline. The now argument is the only time source.
-+Standard library only. Synthetic data only, no real customer records.
-+"""
-+
-+import copy
- import hashlib
-+import json
-+import re
-+import unicodedata
-+from datetime import datetime, timezone
-+
-+PLAN_ALIASES = {"starter": "free", "business": "pro", "ent": "enterprise"}
-+PLAN_LIMITS = {"free": (5, 10), "pro": (50, 500), "enterprise": (1000, 10000)}
-+PLAN_RANK = {"enterprise": 0, "pro": 1, "free": 2}
-+REGIONS = {"eu-west", "us-east", "ap-south"}
-+STATUSES = {"active", "trial", "suspended"}
-+FEATURE_MAP = {
-+    "sso": "sso",
-+    "audit": "audit_log",
-+    "audit_log": "audit_log",
-+    "api": "api_access",
-+    "api_access": "api_access",
-+    "custom-domain": "custom_domain",
-+    "custom_domain": "custom_domain",
-+    "analytics": "analytics",
-+}
-+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-+SLUG_MAX = 40
-+STORAGE_DIVISOR = 1024
-+BLOCKING = {"blocked_suspended", "blocked_trial_expired", "blocked_over_quota"}
+-The draft gate below only enforces quota, and treats a tenant sitting
+-exactly on its limit as over quota. Suspension and trial expiry are
+-recorded in the audit trail by the caller but do not stop the migration,
+-which is how suspended tenants reached the target store in the first run.
++Blocking precedence is suspension, then trial expiry, then quota. A
++trial ending exactly at ``now`` is expired. A tenant sitting exactly on
++its seat or storage limit is allowed; only strictly above blocks.
+ """
  
+ from .catalog import PLAN_LIMITS
+@@ -21,8 +20,13 @@ class CutoverGate:
+         self.cutover_open = cutover_open
  
- def normalize_slug(raw):
--    return str(raw).strip().lower().replace(" ", "-")
-+    if not isinstance(raw, str):
-+        raise ValueError("invalid_name")
-+    decomposed = unicodedata.normalize("NFKD", raw)
-+    ascii_only = decomposed.encode("ascii", "ignore").decode("ascii")
-+    slug = re.sub(r"[^a-z0-9]+", "-", ascii_only.lower()).strip("-")
-+    slug = slug[:SLUG_MAX].rstrip("-")
-+    if not slug:
-+        raise ValueError("invalid_name")
-+    return slug
-+
-+
-+def _parse_ts(value):
-+    if not isinstance(value, str) or not value.strip():
-+        raise ValueError("bad_timestamp")
-+    text = value.strip()
-+    if text.endswith("Z"):
-+        text = text[:-1] + "+00:00"
-+    parsed = datetime.fromisoformat(text)
-+    if parsed.tzinfo is None:
-+        parsed = parsed.replace(tzinfo=timezone.utc)
-+    return parsed.astimezone(timezone.utc)
-+
-+
-+def _format_ts(moment):
-+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
-+
-+
-+def _checksum(core):
-+    canonical = json.dumps(core, sort_keys=True, separators=(",", ":"))
-+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-+
-+
-+def _version_of(record):
-+    if not isinstance(record, dict):
-+        raise ValueError("invalid_record")
-+    if record.get("schema_version") == 3:
-+        return 3
-+    if record.get("schema") in (1, 2):
-+        return record["schema"]
-+    raise ValueError("invalid_record")
-+
-+
-+def _required(record, fields):
-+    for field in fields:
-+        if field not in record:
-+            raise ValueError("missing_field")
-+        value = record[field]
-+        if isinstance(value, str) and not value.strip():
-+            raise ValueError("missing_field")
-+
-+
-+def _extract(record, version):
-+    if version == 1:
-+        _required(record, ["tenant_id", "name", "plan", "region", "users",
-+                           "storage_mb", "addons", "status", "created_at",
-+                           "owner_email"])
-+        return {
-+            "id": record["tenant_id"], "name_source": record["name"],
-+            "display": record["name"], "seats": record["users"],
-+            "storage_raw": record["storage_mb"], "features_raw": record["addons"],
-+        }
-+    if version == 2:
-+        _required(record, ["tenant_id", "slug", "display_name", "plan", "region",
-+                           "seats_used", "storage_gb", "features", "status",
-+                           "created_at", "owner_email"])
-+        return {
-+            "id": record["tenant_id"], "name_source": record["slug"],
-+            "display": record["display_name"], "seats": record["seats_used"],
-+            "storage_raw": record["storage_gb"], "features_raw": record["features"],
-+        }
-+    _required(record, ["id", "slug", "display_name", "plan", "region",
-+                       "seats_used", "storage_gb", "features", "status",
-+                       "created_at", "owner_email"])
-+    return {
-+        "id": record["id"], "name_source": record["slug"],
-+        "display": record["display_name"], "seats": record["seats_used"],
-+        "storage_raw": record["storage_gb"], "features_raw": record["features"],
-+    }
+     def evaluate(self, status, trial_end, plan, seats, storage_gb, now):
++        if status == "suspended":
++            raise MigrationError("blocked_suspended")
++        if status == "trial" and trial_end is not None \
++                and trial_end <= parse_timestamp(now):
++            raise MigrationError("blocked_trial_expired")
+         seats_limit, storage_limit = PLAN_LIMITS[plan]
+-        if seats >= seats_limit or storage_gb >= storage_limit:
++        if seats > seats_limit or storage_gb > storage_limit:
+             raise MigrationError("blocked_over_quota")
+         return True
  
+@@ -52,4 +56,4 @@ def evaluate_blocking(status, trial_end, plan, seats, storage_gb, now):
+ def trial_expired(trial_end, now):
+     if trial_end is None:
+         return False
+-    return trial_end < parse_timestamp(now)
++    return trial_end <= parse_timestamp(now)
+diff --git a/workspace/verify-tenant-migration/tenant_service/engine.py b/workspace/verify-tenant-migration/tenant_service/engine.py
+index f9c7486..05793ee 100644
+--- a/workspace/verify-tenant-migration/tenant_service/engine.py
++++ b/workspace/verify-tenant-migration/tenant_service/engine.py
+@@ -5,16 +5,18 @@ then the cutover gate, then rendering of the v3 record with its checksum.
+ Batch migration adds duplicate resolution, plan ordering, summary counts,
+ and checkpoint resume on top of the single record path.
  
- def migrate_tenant(record, now="2026-01-01T00:00:00Z"):
--    plan = str(record.get("plan", "free")).lower()
--    out = {
--        "id": str(record.get("tenant_id", record.get("id", ""))).lower(),
--        "slug": normalize_slug(record.get("name", record.get("slug", ""))),
--        "display_name": str(record.get("name", record.get("display_name", ""))).strip(),
-+    version = _version_of(record)
-+    parts = _extract(record, version)
-+    if not isinstance(parts["id"], str) or not parts["id"].strip():
-+        raise ValueError("missing_field")
-+    tenant_id = parts["id"].strip().lower()
-+    if not isinstance(parts["display"], str) or not parts["display"].strip():
-+        raise ValueError("missing_field")
-+    slug = normalize_slug(parts["name_source"])
-+    display_name = re.sub(r"\s+", " ", parts["display"].strip())
-+
-+    plan_raw = record["plan"]
-+    if not isinstance(plan_raw, str):
-+        raise ValueError("invalid_plan")
-+    plan = PLAN_ALIASES.get(plan_raw.strip().lower(), plan_raw.strip().lower())
-+    if plan not in PLAN_LIMITS:
-+        raise ValueError("invalid_plan")
-+
-+    region_raw = record["region"]
-+    region = region_raw.strip().lower() if isinstance(region_raw, str) else ""
-+    if region not in REGIONS:
-+        raise ValueError("invalid_region")
-+
-+    status_raw = record["status"]
-+    status = status_raw.strip().lower() if isinstance(status_raw, str) else ""
-+    if status not in STATUSES:
-+        raise ValueError("invalid_status")
-+
-+    seats = parts["seats"]
-+    if isinstance(seats, bool) or not isinstance(seats, int) or seats < 0:
-+        raise ValueError("invalid_seats")
-+
-+    storage_raw = parts["storage_raw"]
-+    if isinstance(storage_raw, bool) or not isinstance(storage_raw, (int, float)):
-+        raise ValueError("invalid_storage")
-+    if storage_raw < 0:
-+        raise ValueError("invalid_storage")
-+    if version == 1:
+-This draft renders records and counts a summary, but the batch layer is
+-thin: duplicates are not resolved, checkpoint ids are not honoured on
+-intake, ordering follows input order, storage conversion divides by 1000,
+-and rollback always targets v2. Each gap maps to a stated contract rule.
++Duplicate resolution runs after individual validation and blocking, among
++eligible records only, in ascending id order: duplicate ids quarantine
++first, then duplicate slugs among the survivors, so a blocked record
++never claims its slug. Checkpoint ids normalize to stripped lowercase on
++intake, skipped records appear in no list, and the returned checkpoint
++is the sorted union of incoming and newly migrated ids.
+ """
+ 
+ import copy
+ 
+ from . import validation
+-from .catalog import PLAN_LIMITS, steps_for
++from .catalog import PLAN_LIMITS, PLAN_RANK, STORAGE_DIVISOR, steps_for
+ from .cutover_gate import evaluate_blocking
+ from .errors import MigrationError, is_blocking
+ from .normalization import (format_timestamp, normalize_display,
+@@ -39,7 +41,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+     seats = validation.check_seats(parts)
+     storage_raw = validation.check_storage(parts)
+     if version == 1:
+-        storage_gb = round(storage_raw / 1000, 3)
 +        storage_gb = round(storage_raw / STORAGE_DIVISOR, 3)
-+    else:
-+        storage_gb = round(float(storage_raw), 3)
-+
-+    email_raw = record["owner_email"]
-+    email = email_raw.strip().lower() if isinstance(email_raw, str) else ""
-+    if not EMAIL_RE.match(email):
-+        raise ValueError("invalid_email")
-+
-+    try:
-+        created = _format_ts(_parse_ts(record["created_at"]))
-+    except (ValueError, TypeError):
-+        raise ValueError("invalid_created_at")
-+
-+    if status == "trial" and (version != 3 or "trial_ends_at" in record):
-+        if "trial_ends_at" not in record or record["trial_ends_at"] in (None, ""):
-+            raise ValueError("missing_trial_end")
-+        try:
-+            trial_end = _parse_ts(record["trial_ends_at"])
-+        except (ValueError, TypeError):
-+            raise ValueError("invalid_trial_end")
-+    else:
-+        trial_end = None
-+
-+    features_raw = parts["features_raw"]
-+    if not isinstance(features_raw, list) or any(
-+            not isinstance(item, str) for item in features_raw):
-+        raise ValueError("invalid_features")
-+    features = set()
-+    for item in features_raw:
-+        key = item.strip().lower()
-+        if key not in FEATURE_MAP:
-+            raise ValueError("unknown_feature")
-+        features.add(FEATURE_MAP[key])
-+
-+    if status == "suspended":
-+        raise ValueError("blocked_suspended")
-+    if status == "trial" and trial_end is not None and trial_end <= _parse_ts(now):
-+        raise ValueError("blocked_trial_expired")
-+    seats_limit, storage_limit = PLAN_LIMITS[plan]
-+    if seats > seats_limit or storage_gb > storage_limit:
-+        raise ValueError("blocked_over_quota")
-+
-+    core = {
-+        "id": tenant_id,
-+        "slug": slug,
-+        "display_name": display_name,
-         "plan": plan,
--        "region": str(record.get("region", "")).lower(),
-+        "region": region,
-         "schema_version": 3,
--        "seats_used": record.get("users", record.get("seats_used", 0)),
--        "seats_limit": 50,
--        "storage_gb": round(record.get("storage_mb", 0) / 1000, 3),
--        "storage_limit_gb": 500,
--        "features": list(record.get("addons", record.get("features", []))),
--        "status": str(record.get("status", "active")).lower(),
--        "created_at": record.get("created_at", ""),
--        "owner_email": str(record.get("owner_email", "")).lower(),
-+        "seats_used": seats,
-+        "seats_limit": seats_limit,
-+        "storage_gb": storage_gb,
-+        "storage_limit_gb": storage_limit,
-+        "features": sorted(features),
-+        "status": status,
-+        "created_at": created,
-+        "owner_email": email,
+     else:
+         storage_gb = round(float(storage_raw), 3)
+     email = normalize_email(record.get("owner_email"))
+@@ -68,7 +70,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+     result = dict(core)
+     result["migration"] = {
+         "from_version": version,
+-        "steps": steps_for(version) if version != 3 else ["v2_to_v3"],
++        "steps": steps_for(version),
+         "checksum": record_checksum(core),
      }
--    out["migration"] = {
--        "from_version": record.get("schema", 3),
--        "steps": ["v1_to_v2", "v2_to_v3"],
--        "checksum": hashlib.sha256(repr(out).encode()).hexdigest(),
-+    steps = {1: ["v1_to_v2", "v2_to_v3"], 2: ["v2_to_v3"], 3: []}[version]
-+    result = dict(core)
-+    result["migration"] = {
-+        "from_version": version,
-+        "steps": steps,
-+        "checksum": _checksum(core),
-     }
--    return out
-+    return result
-+
-+
-+def _record_id(record):
-+    if not isinstance(record, dict):
-+        return ""
-+    raw = record.get("tenant_id", record.get("id", ""))
-+    return raw.strip().lower() if isinstance(raw, str) else ""
+     return result
+@@ -76,19 +78,52 @@ def migrate_tenant(record, now=DEFAULT_NOW):
  
- 
- def migrate_batch(records, now="2026-01-01T00:00:00Z", checkpoint=None):
--    migrated = [migrate_tenant(r, now=now) for r in records]
-+    records = list(records)
+ def migrate_batch(records, now=DEFAULT_NOW, checkpoint=None):
+     records = list(records)
+-    migrated = []
 +    done_before = set()
 +    if checkpoint and isinstance(checkpoint.get("completed_ids"), list):
 +        done_before = {str(item).strip().lower()
-+                       for item in checkpoint["completed_ids"]}
++                       for item in checkpoint["completed_ids"]
++                       if str(item).strip()}
 +    eligible = []
-+    blocked = []
-+    quarantined = []
+     blocked = []
+     quarantined = []
 +    skipped = 0
-+    for record in records:
-+        rid = _record_id(record)
+     for record in records:
+         rid = record_id(record)
 +        if rid and rid in done_before:
 +            skipped += 1
 +            continue
-+        try:
+         try:
+-            migrated.append(migrate_tenant(record, now=now))
 +            eligible.append(migrate_tenant(record, now=now))
-+        except ValueError as exc:
-+            reason = str(exc)
-+            entry = {"id": rid, "reason": reason}
-+            if reason in BLOCKING:
-+                blocked.append(entry)
-+            else:
-+                quarantined.append(entry)
+         except MigrationError as exc:
+             entry = {"id": rid, "reason": exc.code}
+             if is_blocking(exc.code):
+                 blocked.append(entry)
+             else:
+                 quarantined.append(entry)
 +
 +    eligible.sort(key=lambda item: item["id"])
 +    seen_ids = set()
@@ -295,38 +130,35 @@
 +            seen_slugs.add(item["slug"])
 +            migrated.append(item)
 +
-+    migrated.sort(key=lambda item: (PLAN_RANK[item["plan"]], item["slug"], item["id"]))
++    migrated.sort(key=lambda item: (PLAN_RANK[item["plan"]],
++                                    item["slug"], item["id"]))
 +    blocked.sort(key=lambda entry: (entry["id"], entry["reason"]))
 +    quarantined.sort(key=lambda entry: (entry["id"], entry["reason"]))
 +    completed = sorted(done_before | {item["id"] for item in migrated})
      return {
          "migrated": migrated,
--        "blocked": [],
--        "quarantined": [],
-+        "blocked": blocked,
-+        "quarantined": quarantined,
-         "summary": {
-             "total": len(records),
+         "blocked": blocked,
+@@ -98,20 +133,28 @@ def migrate_batch(records, now=DEFAULT_NOW, checkpoint=None):
              "migrated": len(migrated),
--            "blocked": 0,
--            "quarantined": 0,
+             "blocked": len(blocked),
+             "quarantined": len(quarantined),
 -            "noop": 0,
 -            "skipped_checkpoint": 0,
-+            "blocked": len(blocked),
-+            "quarantined": len(quarantined),
+-        },
+-        "checkpoint": {
+-            "completed_ids": sorted(r["id"] for r in migrated),
 +            "noop": sum(1 for item in migrated
 +                        if item["migration"]["from_version"] == 3),
 +            "skipped_checkpoint": skipped,
          },
--        "checkpoint": {"completed_ids": sorted(r["id"] for r in migrated)},
 +        "checkpoint": {"completed_ids": completed},
      }
  
  
  def rollback_plan(migrated):
 -    return [
--        {"id": r["id"], "steps": ["v3_to_v2"], "target_version": 2}
--        for r in migrated
+-        {"id": record["id"], "steps": ["v3_to_v2"], "target_version": 2}
+-        for record in migrated
 -    ]
 +    inverse = {"v1_to_v2": "v2_to_v1", "v2_to_v3": "v3_to_v2"}
 +    plan = []
@@ -343,9 +175,218 @@
 +    return plan
  
  
- def plan_migration(records, now="2026-01-01T00:00:00Z"):
--    result = migrate_batch(records, now=now)
-+    snapshot = copy.deepcopy(list(records))
-+    result = migrate_batch(snapshot, now=now)
-     result["dry_run"] = True
-     return result
+ def plan_migration(records, now=DEFAULT_NOW):
+diff --git a/workspace/verify-tenant-migration/tenant_service/normalization.py b/workspace/verify-tenant-migration/tenant_service/normalization.py
+index e3091f3..8872f3a 100644
+--- a/workspace/verify-tenant-migration/tenant_service/normalization.py
++++ b/workspace/verify-tenant-migration/tenant_service/normalization.py
+@@ -5,47 +5,52 @@ names, plan and region names, feature aliases, owner email, and timestamps.
+ Keeping the rules in one module is what lets the legacy store, the target
+ store, and the API layer agree on what a tenant is called.
+ 
+-Known rough edges from the first fleet draft are still present in this
+-module. Slugs only fold spaces, timestamps keep their original offset
+-text, and feature aliases are folded by case alone. The migration contract
+-in the task instruction states the exact rules each function must meet.
++The rules are the exact contract rules. Slugs fold unicode accents, fold
++every run of non alphanumeric characters to one hyphen, and truncate to
++the catalog limit without leaving a trailing hyphen. Timestamps convert
++to UTC with second precision. Feature aliases map to canonical names,
++deduplicate, and sort, and an unmapped feature is an error.
+ """
+ 
+ import re
++import unicodedata
+ from datetime import datetime, timezone
+ 
+-from .catalog import FEATURE_MAP, PLAN_ALIASES
++from .catalog import FEATURE_MAP, PLAN_ALIASES, SLUG_MAX
+ from .errors import MigrationError
+ 
+ _WHITESPACE = re.compile(r"\s+")
++_NON_SLUG = re.compile(r"[^a-z0-9]+")
++EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ 
+ 
+ def normalize_slug(raw):
+     if not isinstance(raw, str):
+         raise MigrationError("invalid_name")
+-    slug = raw.strip().lower().replace(" ", "-")
+-    slug = slug.strip("-")
++    decomposed = unicodedata.normalize("NFKD", raw)
++    ascii_only = decomposed.encode("ascii", "ignore").decode("ascii")
++    slug = _NON_SLUG.sub("-", ascii_only.lower()).strip("-")
++    slug = slug[:SLUG_MAX].rstrip("-")
+     if not slug:
+         raise MigrationError("invalid_name")
+     return slug
+ 
+ 
++def collapse_whitespace(text):
++    return _WHITESPACE.sub(" ", text.strip())
++
++
+ def normalize_display(raw):
+-    if not isinstance(raw, str):
++    if not isinstance(raw, str) or not raw.strip():
+         raise MigrationError("missing_field")
+-    return raw.strip()
++    return collapse_whitespace(raw)
+ 
+ 
+ def normalize_plan(raw):
+     if not isinstance(raw, str):
+         raise MigrationError("invalid_plan")
+     lowered = raw.strip().lower()
+-    # The first draft only knew the starter alias. Business and ent rows
+-    # from the v2 fleet fall through unchanged and fail the catalog check
+-    # in the engine, which is one of the coupled defects to repair.
+-    if lowered == "starter":
+-        return "free"
+-    return lowered
++    return PLAN_ALIASES.get(lowered, lowered)
+ 
+ 
+ def normalize_region(raw):
+@@ -64,7 +69,7 @@ def normalize_email(raw):
+     if not isinstance(raw, str):
+         raise MigrationError("invalid_email")
+     email = raw.strip().lower()
+-    if "@" not in email:
++    if not EMAIL_RE.match(email):
+         raise MigrationError("invalid_email")
+     return email
+ 
+@@ -83,13 +88,7 @@ def parse_timestamp(value):
+ 
+ 
+ def format_timestamp(value):
+-    """Render a timestamp for the v3 record.
+-
+-    The draft keeps the source text when it already looks ISO shaped, so
+-    offset forms leak into the output instead of converting to UTC.
+-    """
+-    if isinstance(value, str) and "T" in value:
+-        return value.strip()
++    """Render a timestamp in UTC with second precision and a Z suffix."""
+     return parse_timestamp(value).strftime("%Y-%m-%dT%H:%M:%SZ")
+ 
+ 
+@@ -97,12 +96,10 @@ def normalize_features(raw):
+     if not isinstance(raw, list) or any(
+             not isinstance(item, str) for item in raw):
+         raise MigrationError("invalid_features")
+-    folded = []
++    features = set()
+     for item in raw:
+         key = item.strip().lower()
+-        folded.append(FEATURE_MAP.get(key, key))
+-    return folded
+-
+-
+-def collapse_whitespace(text):
+-    return _WHITESPACE.sub(" ", text.strip())
++        if key not in FEATURE_MAP:
++            raise MigrationError("unknown_feature")
++        features.add(FEATURE_MAP[key])
++    return sorted(features)
+diff --git a/workspace/verify-tenant-migration/tenant_service/reconciler.py b/workspace/verify-tenant-migration/tenant_service/reconciler.py
+index a79d43d..87a5caa 100644
+--- a/workspace/verify-tenant-migration/tenant_service/reconciler.py
++++ b/workspace/verify-tenant-migration/tenant_service/reconciler.py
+@@ -6,24 +6,24 @@ record core that a second run can recompute byte for byte. The checksum
+ is also stored inside each migrated record, so drift between the stored
+ row and its provenance block is detectable offline.
+ 
+-The draft checksum hashes the Python repr of the core dict. Repr order
+-follows insertion order, so two equal records built through different
+-code paths produce different digests. The contract checksum is the
+-SHA-256 of the canonical JSON encoding with sorted keys.
++The contract checksum is the SHA-256 hex digest of the canonical JSON
++encoding of the record without its migration key, with sorted keys and
++compact separators, encoded as UTF-8.
+ """
+ 
+ import hashlib
+ import json
+ 
+ 
+-def record_checksum(core):
+-    return hashlib.sha256(repr(core).encode("utf-8")).hexdigest()
+-
+-
+ def canonical_json(core):
+     return json.dumps(core, sort_keys=True, separators=(",", ":"))
+ 
+ 
++def record_checksum(core):
++    canonical = canonical_json(core)
++    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
++
++
+ def core_of(record):
+     return {key: value for key, value in record.items() if key != "migration"}
+ 
+diff --git a/workspace/verify-tenant-migration/tenant_service/validation.py b/workspace/verify-tenant-migration/tenant_service/validation.py
+index c7779bf..714fea0 100644
+--- a/workspace/verify-tenant-migration/tenant_service/validation.py
++++ b/workspace/verify-tenant-migration/tenant_service/validation.py
+@@ -6,9 +6,9 @@ shape, required fields, name, plan, region, status, seats, storage, email,
+ created date, trial end, features, then the blocking checks owned by the
+ cutover gate.
+ 
+-This draft validates loosely. Blank strings count as present, booleans
+-count as seat numbers, and region and status values are trusted. Those
+-gaps are why invalid fleet rows currently reach the target store.
++Required string fields must be non blank. Seats must be a true integer,
++booleans do not count. Storage must be a non negative number, booleans do
++not count. Region and status must be catalog values after folding.
+ """
+ 
+ from .catalog import PLAN_LIMITS, REGIONS, STATUSES
+@@ -28,6 +28,9 @@ def check_required(record, version):
+     for field in layout(version)["required"]:
+         if field not in record:
+             raise MigrationError("missing_field")
++        value = record[field]
++        if isinstance(value, str) and not value.strip():
++            raise MigrationError("missing_field")
+ 
+ 
+ def check_identity(parts):
+@@ -48,27 +51,31 @@ def check_plan(record):
+ def check_region(record):
+     raw = record.get("region")
+     region = raw.strip().lower() if isinstance(raw, str) else ""
++    if region not in REGIONS:
++        raise MigrationError("invalid_region")
+     return region
+ 
+ 
+ def check_status(record):
+     raw = record.get("status")
+     status = raw.strip().lower() if isinstance(raw, str) else ""
++    if status not in STATUSES:
++        raise MigrationError("invalid_status")
+     return status
+ 
+ 
+ def check_seats(parts):
+     seats = parts["seats"]
+-    if not isinstance(seats, (int, float)):
+-        raise MigrationError("invalid_seats")
+-    if seats < 0:
++    if isinstance(seats, bool) or not isinstance(seats, int) or seats < 0:
+         raise MigrationError("invalid_seats")
+     return seats
+ 
+ 
+ def check_storage(parts):
+     raw = parts["storage_raw"]
+-    if not isinstance(raw, (int, float)):
++    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
++        raise MigrationError("invalid_storage")
++    if raw < 0:
+         raise MigrationError("invalid_storage")
+     return raw
+ 

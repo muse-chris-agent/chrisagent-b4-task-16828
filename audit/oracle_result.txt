@@ -1,7 +1,8 @@
 test_checksum_actually_computed (test_anti_cheat.IntegrityTests.test_checksum_actually_computed) ... ok
 test_no_constant_fixture_answers (test_anti_cheat.IntegrityTests.test_no_constant_fixture_answers) ... ok
-test_no_network_or_process_or_clock (test_anti_cheat.IntegrityTests.test_no_network_or_process_or_clock) ... ok
+test_no_network_or_process_or_clock_in_core (test_anti_cheat.IntegrityTests.test_no_network_or_process_or_clock_in_core) ... ok
 test_no_test_or_solution_access (test_anti_cheat.IntegrityTests.test_no_test_or_solution_access) ... ok
+test_starter_package_shape (test_anti_cheat.IntegrityTests.test_starter_package_shape) ... ok
 test_batch_blocked_and_quarantined_split (test_migration.BatchTests.test_batch_blocked_and_quarantined_split) ... ok
 test_batch_ordering_by_plan_then_slug (test_migration.BatchTests.test_batch_ordering_by_plan_then_slug) ... ok
 test_blocked_record_does_not_claim_slug (test_migration.BatchTests.test_blocked_record_does_not_claim_slug) ... ok
@@ -34,8 +35,19 @@ test_slug_basic (test_migration.SlugTests.test_slug_basic) ... ok
 test_slug_empty_raises (test_migration.SlugTests.test_slug_empty_raises) ... ok
 test_slug_truncates_to_40_without_trailing_hyphen (test_migration.SlugTests.test_slug_truncates_to_40_without_trailing_hyphen) ... ok
 test_slug_unicode_accents (test_migration.SlugTests.test_slug_unicode_accents) ... ok
+test_checkpoint_model_normalizes (test_service_modules.AdapterAndSeedTests.test_checkpoint_model_normalizes) ... ok
+test_scram_rfc7677_vector (test_service_modules.AdapterAndSeedTests.test_scram_rfc7677_vector) ... ok
+test_seed_and_generated_fleet (test_service_modules.AdapterAndSeedTests.test_seed_and_generated_fleet) ... ok
+test_sql_scripts_present_with_rls (test_service_modules.AdapterAndSeedTests.test_sql_scripts_present_with_rls) ... ok
+test_sqlite_round_trip (test_service_modules.AdapterAndSeedTests.test_sqlite_round_trip) ... ok
+test_api_health_plan_and_tenant_read (test_service_modules.ApiAndCliTests.test_api_health_plan_and_tenant_read) ... ok
+test_cli_plan_and_config (test_service_modules.ApiAndCliTests.test_cli_plan_and_config) ... ok
+test_config_postgres_parts (test_service_modules.ApiAndCliTests.test_config_postgres_parts) ... ok
+test_dual_write_outbox_replay_is_idempotent (test_service_modules.StoreTests.test_dual_write_outbox_replay_is_idempotent) ... ok
+test_legacy_store_scan_and_copy_isolation (test_service_modules.StoreTests.test_legacy_store_scan_and_copy_isolation) ... ok
+test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.test_target_store_slug_uniqueness_and_context) ... ok
 
 ----------------------------------------------------------------------
-Ran 36 tests in 0.062s
+Ran 48 tests in 0.082s
 
 OK

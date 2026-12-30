@@ -1,136 +1,205 @@
 {
-  "total_mutants": 32,
-  "detected": 32,
+  "total_mutants": 39,
+  "detected": 39,
+  "killed": 39,
   "survived": [],
+  "kill_rate": 1.0,
   "detection_rate": 1.0,
-  "duration_seconds": 114.881,
+  "duration_seconds": 133.331,
   "results": [
     {
       "mutant": "free_seat_limit",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "pro_storage_limit",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "enterprise_seat_limit",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "enterprise_rank",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "free_rank",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "slug_max_len",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "storage_divisor",
-      "status": "detected"
-    },
-    {
-      "mutant": "storage_round_v1",
-      "status": "detected"
-    },
-    {
-      "mutant": "storage_round_v2",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "audit_feature_map",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "api_feature_map",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "custom_domain_map",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "starter_alias",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "business_alias",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "ent_alias",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "region_allowlist",
-      "status": "detected"
-    },
-    {
-      "mutant": "trial_boundary",
-      "status": "detected"
-    },
-    {
-      "mutant": "seat_quota_boundary",
-      "status": "detected"
-    },
-    {
-      "mutant": "storage_quota_boundary",
-      "status": "detected"
-    },
-    {
-      "mutant": "suspended_block",
-      "status": "detected"
-    },
-    {
-      "mutant": "checksum_separators",
-      "status": "detected"
-    },
-    {
-      "mutant": "checksum_sort_keys",
-      "status": "detected"
-    },
-    {
-      "mutant": "feature_sort_order",
-      "status": "detected"
-    },
-    {
-      "mutant": "duplicate_slug_reason",
-      "status": "detected"
-    },
-    {
-      "mutant": "checkpoint_skip",
-      "status": "detected"
-    },
-    {
-      "mutant": "rollback_order",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "v1_steps",
-      "status": "detected"
-    },
-    {
-      "mutant": "email_lowercase",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
       "mutant": "noop_steps",
+      "file": "workspace/verify-tenant-migration/tenant_service/catalog.py",
       "status": "detected"
     },
     {
-      "mutant": "bool_seats",
-      "status": "detected"
-    },
-    {
-      "mutant": "unknown_feature",
+      "mutant": "slug_truncation_hyphen",
+      "file": "workspace/verify-tenant-migration/tenant_service/normalization.py",
       "status": "detected"
     },
     {
       "mutant": "display_collapse",
+      "file": "workspace/verify-tenant-migration/tenant_service/normalization.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "email_lowercase",
+      "file": "workspace/verify-tenant-migration/tenant_service/normalization.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "email_domain_dot",
+      "file": "workspace/verify-tenant-migration/tenant_service/normalization.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "feature_sort_order",
+      "file": "workspace/verify-tenant-migration/tenant_service/normalization.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "unknown_feature",
+      "file": "workspace/verify-tenant-migration/tenant_service/normalization.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "timestamp_utc_suffix",
+      "file": "workspace/verify-tenant-migration/tenant_service/normalization.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "blank_required_field",
+      "file": "workspace/verify-tenant-migration/tenant_service/validation.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "region_validation",
+      "file": "workspace/verify-tenant-migration/tenant_service/validation.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "status_validation",
+      "file": "workspace/verify-tenant-migration/tenant_service/validation.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "bool_seats",
+      "file": "workspace/verify-tenant-migration/tenant_service/validation.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "negative_storage",
+      "file": "workspace/verify-tenant-migration/tenant_service/validation.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "suspended_block",
+      "file": "workspace/verify-tenant-migration/tenant_service/cutover_gate.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "trial_boundary",
+      "file": "workspace/verify-tenant-migration/tenant_service/cutover_gate.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "seat_quota_boundary",
+      "file": "workspace/verify-tenant-migration/tenant_service/cutover_gate.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "storage_quota_boundary",
+      "file": "workspace/verify-tenant-migration/tenant_service/cutover_gate.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "checksum_separators",
+      "file": "workspace/verify-tenant-migration/tenant_service/reconciler.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "checksum_sort_keys",
+      "file": "workspace/verify-tenant-migration/tenant_service/reconciler.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "storage_round_v1",
+      "file": "workspace/verify-tenant-migration/tenant_service/engine.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "storage_round_v2",
+      "file": "workspace/verify-tenant-migration/tenant_service/engine.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "duplicate_slug_reason",
+      "file": "workspace/verify-tenant-migration/tenant_service/engine.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "checkpoint_skip",
+      "file": "workspace/verify-tenant-migration/tenant_service/engine.py",
+      "status": "detected"
+    },
+    {
+      "mutant": "rollback_order",
+      "file": "workspace/verify-tenant-migration/tenant_service/engine.py",
       "status": "detected"
     }
   ]

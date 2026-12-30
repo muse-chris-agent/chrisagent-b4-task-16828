@@ -15,6 +15,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import socket
 import sqlite3
 import struct
@@ -163,8 +164,7 @@ class PostgresClient:
         return kind, self._read_exact(length - 4)
 
     def _authenticate(self):
-        client_nonce = base64.b64encode(
-            hashlib.sha256(self.user.encode()).digest()[:18]).decode()
+        client_nonce = base64.b64encode(os.urandom(18)).decode("ascii")
         client_first, bare = scram_client_first(self.user, client_nonce)
         while True:
             kind, body = self._read_message()

@@ -139,6 +139,10 @@ class SingleTenantTests(unittest.TestCase):
         cases = [
             ({"schema": 9}, "invalid_record"),
             ({"name": "  "}, "missing_field"),
+            ({"plan": "   "}, "missing_field"),
+            ({"region": ""}, "missing_field"),
+            ({"owner_email": " "}, "missing_field"),
+            ({"created_at": "  "}, "missing_field"),
             ({"name": "!!!"}, "invalid_name"),
             ({"plan": "gold"}, "invalid_plan"),
             ({"region": "moon-1"}, "invalid_region"),
