@@ -14,7 +14,7 @@ fi
 cd "$ROOT"
 : > "$LOG"
 status=0
-for pattern in RollbackTests IntegrityTests ScaleTests StoreTests ApiAndCliTests AdapterAndSeedTests HttpServerTests StackTests LiveIntegrationTests; do
+for pattern in RollbackTests IntegrityTests ScaleTests StoreTests ApiAndCliTests AdapterAndSeedTests HttpServerTests StackTests LiveIntegrationTests OfflineReconcileTests; do
   if APP_DIR="$ROOT/workspace/verify-tenant-migration" FIXTURES_DIR="$ROOT/fixtures" DB_INIT_DIR="$ROOT/db/init" python3 -B -m unittest discover -s tests -k "$pattern" -v >> "$LOG" 2>&1; then
     echo "$pattern pass" >> "$LOG"
   else

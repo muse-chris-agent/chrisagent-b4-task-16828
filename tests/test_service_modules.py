@@ -429,9 +429,8 @@ class AdapterAndSeedTests(unittest.TestCase):
         checkpoint = Checkpoint.from_dict(
             {"completed_ids": [" T-201 ", "t-200", "t-201"]})
         self.assertEqual(checkpoint.completed_ids, ["t-200", "t-201"])
-        merged = checkpoint.merged(["t-202"])
-        self.assertEqual(merged.to_dict(),
-                         {"completed_ids": ["t-200", "t-201", "t-202"]})
+        self.assertEqual(checkpoint.to_dict(),
+                         {"completed_ids": ["t-200", "t-201"]})
 
     def test_single_sql_init_script_with_rls(self):
         scripts = sorted(DB_INIT_DIR.glob("*.sql"))

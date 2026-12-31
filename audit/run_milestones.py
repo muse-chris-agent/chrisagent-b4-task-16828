@@ -29,7 +29,8 @@ MILESTONES = [
     ("m4", "Rollback integrity fleet scale service and live infra",
      ["RollbackTests", "IntegrityTests", "ScaleTests", "StoreTests",
       "ApiAndCliTests", "AdapterAndSeedTests", "HttpServerTests",
-      "StackTests", "LiveIntegrationTests"]),
+      "StackTests", "LiveIntegrationTests",
+      "OfflineReconcileTests"]),
 ]
 
 

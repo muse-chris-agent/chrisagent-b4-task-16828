@@ -34,6 +34,8 @@ def default_seed_path():
 
 def load_seed(path=None):
     seed_path = pathlib.Path(path) if path is not None else default_seed_path()
+    if path is None and not seed_path.exists():
+        return generate_fleet(3)
     data = json.loads(seed_path.read_text(encoding="utf-8"))
     if isinstance(data, dict):
         return data.get("records", [])

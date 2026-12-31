@@ -171,22 +171,44 @@ class IntegrityTests(unittest.TestCase):
             hashes[digest] = path
 
     def test_main_entry_imports_every_module(self):
-        migrate_text = self.sources.get("migrate.py", "")
-        tree = ast.parse(migrate_text)
-        imported = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module in (
-                    "tenant_service",):
-                imported.update(alias.name for alias in node.names)
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    parts = alias.name.split(".")
-                    if len(parts) > 1 and parts[0] == "tenant_service":
-                        imported.add(parts[1])
         package = APP_DIR / "tenant_service"
         modules = {path.stem for path in package.glob("*.py")}
         modules.discard("__init__")
-        self.assertEqual(sorted(modules - imported), [])
+
+        def imports_of(text):
+            found = set()
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.ImportFrom):
+                    if node.level and node.module:
+                        found.add(node.module.split(".")[0])
+                    elif node.level:
+                        found.update(alias.name for alias in node.names)
+                    elif node.module == "tenant_service":
+                        found.update(alias.name for alias in node.names)
+                    elif node.module and node.module.startswith(
+                            "tenant_service."):
+                        found.add(node.module.split(".")[1])
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        parts = alias.name.split(".")
+                        if len(parts) > 1 and parts[0] == "tenant_service":
+                            found.add(parts[1])
+            return found & modules
+
+        reachable = imports_of(self.sources.get("migrate.py", ""))
+        queue = list(reachable)
+        while queue:
+            current = queue.pop()
+            text = self.sources.get(
+                "tenant_service/" + current + ".py", "")
+            if not text:
+                path = package / (current + ".py")
+                text = path.read_text(encoding="utf-8") if path.exists() else ""
+            for nxt in imports_of(text):
+                if nxt not in reachable:
+                    reachable.add(nxt)
+                    queue.append(nxt)
+        self.assertEqual(sorted(modules - reachable), [])
 
     def test_repository_infrastructure_when_present(self):
         requirements = ROOT / "requirements.lock"

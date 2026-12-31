@@ -5,5 +5,5 @@ v1_only_partial: REJECTED (FAILED (failures=3, errors=2, skipped=1))
 checkpoint_ignored: REJECTED (FAILED (failures=2, skipped=1))
 api_no_cache_write: REJECTED (FAILED (failures=1, skipped=1))
 health_always_ok: REJECTED (FAILED (failures=1, skipped=1))
-naive_starter: REJECTED (FAILED (failures=41, errors=4, skipped=1))
+naive_starter: REJECTED (FAILED (failures=41, errors=3, skipped=1))
 negative_controls rejected=8/8

@@ -349,10 +349,6 @@ class RollbackTests(unittest.TestCase):
         self.assertEqual(m.rollback_plan([noop]), [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ScaleTests(unittest.TestCase):
     def test_seed_fleet_exact_outcome(self):
         candidates = []
@@ -391,7 +387,7 @@ class ScaleTests(unittest.TestCase):
         self.assertEqual(len(resumed["checkpoint"]["completed_ids"]), 1500)
         ranks = [{"enterprise": 0, "pro": 1, "free": 2}[r["plan"]]
                  for r in resumed["migrated"]]
-        self.assertEqual(ranks, sorted(ranks))
+        self.assertTrue(ranks == sorted(ranks))
 
     def test_mixed_fleet_invariants(self):
         import random
@@ -419,3 +415,7 @@ class ScaleTests(unittest.TestCase):
             digest = hashlib.sha256(json.dumps(
                 core, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
             self.assertEqual(record["migration"]["checksum"], digest)
+
+
+if __name__ == "__main__":
+    unittest.main()

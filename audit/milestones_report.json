@@ -22,10 +22,10 @@
         "depends_on": []
       },
       "tests_run": 4,
-      "wait_ms": 1253,
-      "duration_seconds": 1.253,
-      "timestamp": "2026-12-31T05:37:47Z",
-      "summary": "Slug and validation contract: 4 test(s) in 1253 ms, pass"
+      "wait_ms": 2708,
+      "duration_seconds": 2.708,
+      "timestamp": "2026-12-31T07:02:28Z",
+      "summary": "Slug and validation contract: 4 test(s) in 2708 ms, pass"
     },
     {
       "id": "m2",
@@ -51,10 +51,10 @@
         ]
       },
       "tests_run": 14,
-      "wait_ms": 1291,
-      "duration_seconds": 1.291,
-      "timestamp": "2026-12-31T05:37:48Z",
-      "summary": "Single tenant migration and checksum: 14 test(s) in 1291 ms, pass"
+      "wait_ms": 2324,
+      "duration_seconds": 2.324,
+      "timestamp": "2026-12-31T07:02:31Z",
+      "summary": "Single tenant migration and checksum: 14 test(s) in 2324 ms, pass"
     },
     {
       "id": "m3",
@@ -80,10 +80,10 @@
         ]
       },
       "tests_run": 10,
-      "wait_ms": 1280,
-      "duration_seconds": 1.28,
-      "timestamp": "2026-12-31T05:37:50Z",
-      "summary": "Batch ordering duplicates and checkpoint resume: 10 test(s) in 1280 ms, pass"
+      "wait_ms": 2476,
+      "duration_seconds": 2.476,
+      "timestamp": "2026-12-31T07:02:33Z",
+      "summary": "Batch ordering duplicates and checkpoint resume: 10 test(s) in 2476 ms, pass"
     },
     {
       "id": "m4",
@@ -119,10 +119,10 @@
         ]
       },
       "tests_run": 31,
-      "wait_ms": 14300,
-      "duration_seconds": 14.3,
-      "timestamp": "2026-12-31T05:37:51Z",
-      "summary": "Rollback integrity fleet scale service and live infra: 31 test(s) in 14300 ms, pass"
+      "wait_ms": 25624,
+      "duration_seconds": 25.624,
+      "timestamp": "2026-12-31T07:02:36Z",
+      "summary": "Rollback integrity fleet scale service and live infra: 31 test(s) in 25624 ms, pass"
     }
   ],
   "all_passed": true

@@ -12,7 +12,8 @@
     "AdapterAndSeedTests",
     "HttpServerTests",
     "StackTests",
-    "LiveIntegrationTests"
+    "LiveIntegrationTests",
+    "OfflineReconcileTests"
   ],
   "acceptance": [
     "rollback inverts steps in reverse order and skips noop",
