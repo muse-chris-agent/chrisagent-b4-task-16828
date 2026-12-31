@@ -23,9 +23,9 @@ AssertionError: 'café-labs' != 'cafe-labs'
 
 
 ----------------------------------------------------------------------
-Ran 60 tests in 3.651s
+Ran 60 tests in 4.129s
 
-FAILED (failures=42, errors=4, skipped=2)
+FAILED (failures=42, errors=3, skipped=2)
 
 ## Oracle Reference Solution
 - runner: live_docker_compose
@@ -35,7 +35,7 @@ FAILED (failures=42, errors=4, skipped=2)
 11
 - live_redis_proof:
 2
-total_commands_processed:50
+total_commands_processed:56
 keyspace_hits:5
 keyspace_misses:4
 - tail:
@@ -46,7 +46,7 @@ test_legacy_store_scan_and_copy_isolation (test_service_modules.StoreTests.test_
 test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.test_target_store_slug_uniqueness_and_context) ... ok
 
 ----------------------------------------------------------------------
-Ran 60 tests in 4.946s
+Ran 60 tests in 5.876s
 
 OK (skipped=2)
 
@@ -61,6 +61,6 @@ test_legacy_store_scan_and_copy_isolation (test_service_modules.StoreTests.test_
 test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.test_target_store_slug_uniqueness_and_context) ... ok
 
 ----------------------------------------------------------------------
-Ran 60 tests in 4.249s
+Ran 60 tests in 4.850s
 
 OK (skipped=2)
