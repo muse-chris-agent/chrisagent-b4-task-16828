@@ -1,0 +1,364 @@
+diff --git a/workspace/verify-tenant-migration/tenant_service/catalog.py b/workspace/verify-tenant-migration/tenant_service/catalog.py
+index f044fc6..6fcd7d3 100644
+--- a/workspace/verify-tenant-migration/tenant_service/catalog.py
++++ b/workspace/verify-tenant-migration/tenant_service/catalog.py
+@@ -47,7 +47,7 @@ TARGET_SCHEMA_VERSION = 3
+ STEPS_BY_VERSION = {
+     1: ["v1_to_v2", "v2_to_v3"],
+     2: ["v2_to_v3"],
+-    3: ["v2_to_v3"],
++    3: [],
+ }
+ 
+ INVERSE_STEPS = {
+diff --git a/workspace/verify-tenant-migration/tenant_service/cutover_gate.py b/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
+index 46cc695..be06330 100644
+--- a/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
++++ b/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
+@@ -16,8 +16,12 @@ class CutoverGate:
+         self.cutover_open = cutover_open
+ 
+     def evaluate(self, status, trial_end, plan, seats, storage_gb, now):
++        if status == "suspended":
++            raise MigrationError("blocked_suspended")
++        if status == "trial" and trial_expired(trial_end, now):
++            raise MigrationError("blocked_trial_expired")
+         seats_limit, storage_limit = plan_limits(plan)
+-        if seats >= seats_limit or storage_gb >= storage_limit:
++        if seats > seats_limit or storage_gb > storage_limit:
+             raise MigrationError("blocked_over_quota")
+         return True
+ 
+@@ -47,4 +51,4 @@ def evaluate_blocking(status, trial_end, plan, seats, storage_gb, now):
+ def trial_expired(trial_end, now):
+     if trial_end is None:
+         return False
+-    return trial_end < parse_timestamp(now)
++    return trial_end <= parse_timestamp(now)
+diff --git a/workspace/verify-tenant-migration/tenant_service/engine.py b/workspace/verify-tenant-migration/tenant_service/engine.py
+index cf487b1..9773966 100644
+--- a/workspace/verify-tenant-migration/tenant_service/engine.py
++++ b/workspace/verify-tenant-migration/tenant_service/engine.py
+@@ -1,11 +1,4 @@
+-"""Migration engine orchestrating validation, gating, and batch rules.
+-
+-Single tenant migration flows through the validator in contract order,
+-then the cutover gate, then rendering of the v3 record with its
+-checksum. Batch migration adds duplicate resolution, plan ordering,
+-summary counts, and checkpoint resume on top of the single record
+-path. The task instruction states the exact behavior for each rule.
+-"""
++"""Migration engine orchestrating validation, gating, and batch rules."""
+ 
+ import copy
+ 
+@@ -21,6 +14,7 @@ from .reconciler import record_checksum
+ from .schema import extract, output_keys, record_id
+ 
+ DEFAULT_NOW = "2026-01-01T00:00:00Z"
++_PLAN_ORDER = {"enterprise": 0, "pro": 1, "free": 2}
+ 
+ 
+ def migrate_tenant(record, now=DEFAULT_NOW):
+@@ -36,7 +30,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+     seats = validation.check_seats(parts)
+     storage_raw = validation.check_storage(parts)
+     if version == 1:
+-        storage_gb = round(storage_raw / 1000, 3)
++        storage_gb = round(storage_raw / 1024, 3)
+     else:
+         storage_gb = round(float(storage_raw), 3)
+     email = normalize_email(record.get("owner_email"))
+@@ -44,7 +38,8 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+     created_at = format_timestamp(record.get("created_at"))
+     trial_end = validation.check_trial(record, version, status)
+     features = normalize_features(parts["features_raw"])
+-    evaluate_blocking(status, trial_end, plan, seats, storage_gb, now)
++    if version != TARGET_SCHEMA_VERSION:
++        evaluate_blocking(status, trial_end, plan, seats, storage_gb, now)
+     seats_limit, storage_limit = plan_limits(plan)
+     core = {
+         "id": tenant_id,
+@@ -65,7 +60,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+     result = {key: core[key] for key in output_keys() if key != "migration"}
+     result["migration"] = {
+         "from_version": version,
+-        "steps": steps_for(version),
++        "steps": list(steps_for(version)),
+         "checksum": record_checksum(core),
+     }
+     return result
+@@ -73,44 +68,71 @@ def migrate_tenant(record, now=DEFAULT_NOW):
+ 
+ def migrate_batch(records, now=DEFAULT_NOW, checkpoint=None):
+     records = list(records)
+-    Checkpoint.from_dict(checkpoint)
++    resume = Checkpoint.from_dict(checkpoint)
++    completed = set(resume.completed_ids)
++    seen = set()
+     migrated = []
+     blocked = []
+     quarantined = []
++    skipped_checkpoint = 0
++    noop = 0
+     for record in records:
+         rid = record_id(record)
++        if rid and rid in completed:
++            skipped_checkpoint += 1
++            continue
++        if rid and rid in seen:
++            quarantined.append({"id": rid, "reason": "duplicate_id"})
++            continue
++        if rid:
++            seen.add(rid)
+         try:
+-            migrated.append(migrate_tenant(record, now=now))
++            result = migrate_tenant(record, now=now)
+         except MigrationError as exc:
+             entry = {"id": rid, "reason": exc.code}
+             if classify(exc.code) == "blocked":
+                 blocked.append(entry)
+             else:
+                 quarantined.append(entry)
++            continue
++        migrated.append(result)
++        if result["migration"]["from_version"] == TARGET_SCHEMA_VERSION:
++            noop += 1
++    migrated.sort(key=lambda item: (_PLAN_ORDER[item["plan"]], item["id"]))
++    completed.update(item["id"] for item in migrated)
+     summary = BatchSummary(
+         total=len(records),
+         migrated=len(migrated),
+         blocked=len(blocked),
+         quarantined=len(quarantined),
+-        noop=0,
+-        skipped_checkpoint=0,
++        noop=noop,
++        skipped_checkpoint=skipped_checkpoint,
+     )
+     return {
+         "migrated": migrated,
+         "blocked": blocked,
+         "quarantined": quarantined,
+         "summary": summary.to_dict(),
+-        "checkpoint": {
+-            "completed_ids": sorted(r["id"] for r in migrated),
+-        },
++        "checkpoint": {"completed_ids": sorted(completed)},
+     }
+ 
+ 
+ def rollback_plan(migrated):
+-    return [
+-        {"id": record["id"], "steps": ["v3_to_v2"], "target_version": 2}
+-        for record in migrated
+-    ]
++    plan = []
++    for record in reversed(list(migrated)):
++        migration = record["migration"]
++        version = migration["from_version"]
++        if version == TARGET_SCHEMA_VERSION:
++            continue
++        steps = ["v3_to_v2"]
++        if version == 1:
++            steps.append("v2_to_v1")
++        plan.append({
++            "id": record["id"],
++            "steps": steps,
++            "target_version": version,
++        })
++    return plan
+ 
+ 
+ def plan_migration(records, now=DEFAULT_NOW):
+diff --git a/workspace/verify-tenant-migration/tenant_service/normalization.py b/workspace/verify-tenant-migration/tenant_service/normalization.py
+index f3127fd..90962c8 100644
+--- a/workspace/verify-tenant-migration/tenant_service/normalization.py
++++ b/workspace/verify-tenant-migration/tenant_service/normalization.py
+@@ -1,26 +1,28 @@
+-"""Field normalization for tenant records.
+-
+-Every canonical value the engine emits passes through here: slugs,
+-display names, plan and region names, feature aliases, owner email, and
+-timestamps. Keeping the rules in one module is what lets the legacy
+-store, the target store, and the API layer agree on what a tenant is
+-called. The task instruction states the exact contract for each field.
+-"""
++"""Field normalization for tenant records."""
+ 
+ import re
++import unicodedata
+ from datetime import datetime, timezone
+ 
+ from .catalog import FEATURE_MAP
+ from .errors import MigrationError
+ 
+ _WHITESPACE = re.compile(r"\s+")
++_SLUG_SEPARATOR = re.compile(r"[^a-z0-9]+")
++_PLAN_ALIASES = {
++    "starter": "free",
++    "business": "pro",
++    "ent": "enterprise",
++}
+ 
+ 
+ def normalize_slug(raw):
+     if not isinstance(raw, str):
+         raise MigrationError("invalid_name")
+-    slug = raw.strip().lower().replace(" ", "-")
+-    slug = slug.strip("-")
++    ascii_text = unicodedata.normalize("NFKD", raw).encode(
++        "ascii", "ignore").decode("ascii")
++    slug = _SLUG_SEPARATOR.sub("-", ascii_text.lower()).strip("-")
++    slug = slug[:40].rstrip("-")
+     if not slug:
+         raise MigrationError("invalid_name")
+     return slug
+@@ -29,16 +31,14 @@ def normalize_slug(raw):
+ def normalize_display(raw):
+     if not isinstance(raw, str):
+         raise MigrationError("missing_field")
+-    return raw.strip()
++    return _WHITESPACE.sub(" ", raw.strip())
+ 
+ 
+ def normalize_plan(raw):
+     if not isinstance(raw, str):
+         raise MigrationError("invalid_plan")
+     lowered = raw.strip().lower()
+-    if lowered == "starter":
+-        return "free"
+-    return lowered
++    return _PLAN_ALIASES.get(lowered, lowered)
+ 
+ 
+ def normalize_region(raw):
+@@ -57,7 +57,11 @@ def normalize_email(raw):
+     if not isinstance(raw, str):
+         raise MigrationError("invalid_email")
+     email = raw.strip().lower()
+-    if "@" not in email:
++    if email.count("@") != 1 or _WHITESPACE.search(email):
++        raise MigrationError("invalid_email")
++    local, domain = email.split("@")
++    if not local or not domain or "." not in domain or any(
++            not label for label in domain.split(".")):
+         raise MigrationError("invalid_email")
+     return email
+ 
+@@ -76,21 +80,23 @@ def parse_timestamp(value):
+ 
+ 
+ def format_timestamp(value):
+-    """Render a timestamp for the v3 record."""
+-    return value.strip() if isinstance(value, str) else str(value)
++    """Render a timestamp in UTC with a trailing Z."""
++    return parse_timestamp(value).isoformat().replace("+00:00", "Z")
+ 
+ 
+ def normalize_features(raw):
+     if not isinstance(raw, list) or any(
+             not isinstance(item, str) for item in raw):
+         raise MigrationError("invalid_features")
+-    folded = []
++    folded = set()
+     for item in raw:
+         key = item.strip().lower()
+-        folded.append(FEATURE_MAP.get(key, key))
+-    return folded
++        if key not in FEATURE_MAP:
++            raise MigrationError("invalid_features")
++        folded.add(FEATURE_MAP[key])
++    return sorted(folded)
+ 
+ 
+ def operator_label(text):
+     """Collapse whitespace for operator facing labels and log lines."""
+-    return str(text).strip()
++    return _WHITESPACE.sub(" ", str(text).strip())
+diff --git a/workspace/verify-tenant-migration/tenant_service/reconciler.py b/workspace/verify-tenant-migration/tenant_service/reconciler.py
+index d79ba60..096a472 100644
+--- a/workspace/verify-tenant-migration/tenant_service/reconciler.py
++++ b/workspace/verify-tenant-migration/tenant_service/reconciler.py
+@@ -8,10 +8,12 @@ between the stored row and its provenance block is detectable offline.
+ """
+ 
+ import hashlib
++import json
+ 
+ 
+ def record_checksum(core):
+-    return hashlib.sha256(repr(core).encode("utf-8")).hexdigest()
++    payload = json.dumps(core_of(core), sort_keys=True, separators=(",", ":"))
++    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+ 
+ 
+ def core_of(record):
+diff --git a/workspace/verify-tenant-migration/tenant_service/schema.py b/workspace/verify-tenant-migration/tenant_service/schema.py
+index 6b9fa6a..3c64764 100644
+--- a/workspace/verify-tenant-migration/tenant_service/schema.py
++++ b/workspace/verify-tenant-migration/tenant_service/schema.py
+@@ -93,7 +93,11 @@ def extract(record, version):
+ def record_id(record):
+     if not isinstance(record, dict):
+         return ""
+-    raw = record.get("tenant_id", record.get("id", ""))
++    version = version_of(record)
++    if version is None:
++        raw = record.get("tenant_id", record.get("id", ""))
++    else:
++        raw = record.get(LAYOUTS[version]["id_key"], "")
+     return raw.strip().lower() if isinstance(raw, str) else ""
+ 
+ 
+diff --git a/workspace/verify-tenant-migration/tenant_service/validation.py b/workspace/verify-tenant-migration/tenant_service/validation.py
+index 129793f..5b141eb 100644
+--- a/workspace/verify-tenant-migration/tenant_service/validation.py
++++ b/workspace/verify-tenant-migration/tenant_service/validation.py
+@@ -7,7 +7,9 @@ email, created date, trial end, features, then the blocking checks
+ owned by the cutover gate.
+ """
+ 
+-from .catalog import PLAN_LIMITS
++import math
++
++from .catalog import PLAN_LIMITS, REGIONS, STATUSES
+ from .errors import MigrationError
+ from .normalization import normalize_plan, parse_timestamp
+ from .schema import layout, version_of
+@@ -44,27 +46,31 @@ def check_plan(record):
+ def check_region(record):
+     raw = record.get("region")
+     region = raw.strip().lower() if isinstance(raw, str) else ""
++    if region not in REGIONS:
++        raise MigrationError("invalid_region")
+     return region
+ 
+ 
+ def check_status(record):
+     raw = record.get("status")
+     status = raw.strip().lower() if isinstance(raw, str) else ""
++    if status not in STATUSES:
++        raise MigrationError("invalid_status")
+     return status
+ 
+ 
+ def check_seats(parts):
+     seats = parts["seats"]
+-    if not isinstance(seats, (int, float)):
+-        raise MigrationError("invalid_seats")
+-    if seats < 0:
++    if isinstance(seats, bool) or not isinstance(seats, int) or seats < 0:
+         raise MigrationError("invalid_seats")
+     return seats
+ 
+ 
+ def check_storage(parts):
+     raw = parts["storage_raw"]
+-    if not isinstance(raw, (int, float)):
++    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
++        raise MigrationError("invalid_storage")
++    if raw < 0 or (isinstance(raw, float) and not math.isfinite(raw)):
+         raise MigrationError("invalid_storage")
+     return raw
+ 

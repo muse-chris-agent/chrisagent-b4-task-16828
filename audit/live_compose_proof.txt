@@ -3,14 +3,17 @@
 - Static AST Reachability: {'skipped': True, 'orphans': []}
 - Exact Duplicate Code/SQL Files: 0
 - Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
-- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.104
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.078
 - Solve Container Isolation: True
 
 ## NOP (Untouched Starter)
 - runner: live_docker_compose
 - verify_rc: 1
 - tail:
-ecent call last):
+==========================================
+FAIL: test_slug_unicode_accents (test_migration.SlugTests.test_slug_unicode_accents)
+----------------------------------------------------------------------
+Traceback (most recent call last):
   File "/verify_tests/test_migration.py", line 57, in test_slug_unicode_accents
     self.assertEqual(m.normalize_slug("Cafe\u0301 Labs"), "cafe-labs")
 AssertionError: 'café-labs' != 'cafe-labs'
@@ -20,28 +23,9 @@ AssertionError: 'café-labs' != 'cafe-labs'
 
 
 ----------------------------------------------------------------------
-Ran 59 tests in 4.408s
+Ran 60 tests in 3.651s
 
-FAILED (failures=41, errors=3, skipped=2)
---- STDOUT ---
-solver && chown -R solver /app
-#14 CACHED
-
-#15 exporting to image
-#15 exporting layers done
-#15 exporting manifest sha256:98f23f6f9ce7926028b6ade73b24ad90c61e2b6b334bfdcfc86003128ebdebe1 0.0s done
-#15 exporting config sha256:648f85a0691615b1b2b0b5e3848b8d30638cb1c2a58f4552b45c28c636bdd847
-#15 exporting config sha256:648f85a0691615b1b2b0b5e3848b8d30638cb1c2a58f4552b45c28c636bdd847 0.0s done
-#15 exporting attestation manifest sha256:1c3bb79d271ce04d57c75dae3bd13629e5d5536c9d305daf91b388986ebc1a8f 0.1s done
-#15 exporting manifest list sha256:398f6bb662a4fb5a46dcfd91da60653cf134fd7bb65448905d54052976e54d27
-#15 exporting manifest list sha256:398f6bb662a4fb5a46dcfd91da60653cf134fd7bb65448905d54052976e54d27 0.1s done
-#15 naming to docker.io/library/v3live16828nop-verify:latest 0.0s done
-#15 unpacking to docker.io/library/v3live16828nop-verify:latest
-#15 unpacking to docker.io/library/v3live16828nop-verify:latest 0.0s done
-#15 DONE 0.5s
-
-#16 resolving provenance for metadata file
-#16 DONE 0.0s
+FAILED (failures=42, errors=4, skipped=2)
 
 ## Oracle Reference Solution
 - runner: live_docker_compose
@@ -51,77 +35,32 @@ solver && chown -R solver /app
 11
 - live_redis_proof:
 2
-total_commands_processed:54
+total_commands_processed:50
 keyspace_hits:5
 keyspace_misses:4
 - tail:
-mpotent) ... ok
+k
+test_run_service_stack_report (test_service_modules.StackTests.test_run_service_stack_report) ... ok
+test_dual_write_outbox_replay_is_idempotent (test_service_modules.StoreTests.test_dual_write_outbox_replay_is_idempotent) ... ok
 test_legacy_store_scan_and_copy_isolation (test_service_modules.StoreTests.test_legacy_store_scan_and_copy_isolation) ... ok
 test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.test_target_store_slug_uniqueness_and_context) ... ok
 
 ----------------------------------------------------------------------
-Ran 59 tests in 6.168s
+Ran 60 tests in 4.946s
 
 OK (skipped=2)
---- STDOUT ---
-#11 CACHED
-
-#12 [3/9] COPY requirements.lock ./requirements.lock
-#12 CACHED
-
-#13 [4/9] RUN pip install --no-cache-dir -r requirements.lock
-#13 CACHED
-
-#14 [9/9] RUN useradd --create-home solver && chown -R solver /app
-#14 CACHED
-
-#15 exporting to image
-#15 exporting layers done
-#15 exporting manifest sha256:9c80f58e99adbf7ccd505dcd33c35063f71272ead8dff1d4aa183a05d54231ed 0.0s done
-#15 exporting config sha256:52dd708ea8839ba566657952aa4487e929a4afe40262c88f7d1442356052f9d2 0.0s done
-#15 exporting attestation manifest sha256:a345be8acc9d0288b3987f294b06af17804a6698b07b8d4ad2f3ae6b4b3e9a47 0.0s done
-#15 exporting manifest list sha256:3982f46b810aa3cc879474dfd79b6ad56552c309f4e3b28637597a436fd642f4 0.0s done
-#15 naming to docker.io/library/v3live16828oracle-verify:latest
-#15 naming to docker.io/library/v3live16828oracle-verify:latest 0.0s done
-#15 unpacking to docker.io/library/v3live16828oracle-verify:latest 0.0s done
-#15 DONE 0.3s
-
-#16 resolving provenance for metadata file
-#16 DONE 0.0s
 
 ## Alternative Independent Solution
 - runner: live_docker_compose
 - verify_rc: 0
 - tail:
-mpotent) ... ok
+k
+test_run_service_stack_report (test_service_modules.StackTests.test_run_service_stack_report) ... ok
+test_dual_write_outbox_replay_is_idempotent (test_service_modules.StoreTests.test_dual_write_outbox_replay_is_idempotent) ... ok
 test_legacy_store_scan_and_copy_isolation (test_service_modules.StoreTests.test_legacy_store_scan_and_copy_isolation) ... ok
 test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.test_target_store_slug_uniqueness_and_context) ... ok
 
 ----------------------------------------------------------------------
-Ran 59 tests in 5.558s
+Ran 60 tests in 4.249s
 
 OK (skipped=2)
---- STDOUT ---
-ruction.md
-#12 CACHED
-
-#13 [7/9] COPY fixtures/ ./fixtures/
-#13 CACHED
-
-#14 [9/9] RUN useradd --create-home solver && chown -R solver /app
-#14 CACHED
-
-#15 exporting to image
-#15 exporting layers 0.0s done
-#15 exporting manifest sha256:c83c0acb3206a8c570066298ee29595958dc5a400c9205a890411abdda979c72 0.0s done
-#15 exporting config sha256:387a8b3d707490e31ad9b35168c62756ff2bda4c94dc4e64aed41420ab23e28f
-#15 exporting config sha256:387a8b3d707490e31ad9b35168c62756ff2bda4c94dc4e64aed41420ab23e28f 0.0s done
-#15 exporting attestation manifest sha256:604cbab5412a2464d85eb52764009d9a3d1efcca1323e1fb44cf898c7a17c694 0.0s done
-#15 exporting manifest list sha256:739e161b1614ac81c6855e5609137b356ebf1ca60fef7a3daaaab2636df7042c 0.0s done
-#15 naming to docker.io/library/v3live16828alt-verify:latest
-#15 naming to docker.io/library/v3live16828alt-verify:latest done
-#15 unpacking to docker.io/library/v3live16828alt-verify:latest done
-#15 DONE 0.3s
-
-#16 resolving provenance for metadata file
-#16 DONE 0.0s
