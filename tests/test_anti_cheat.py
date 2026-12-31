@@ -244,6 +244,17 @@ class IntegrityTests(unittest.TestCase):
             self.assertNotIn(marker, solve_block)
         verify_block = compose_text.split("  verify:", 1)[1]
         self.assertNotIn("network_mode: " + "none", verify_block)
+        self.assertIn(":/app:ro", verify_block)
+        self.assertIn("./tests:/verify_tests:ro", verify_block)
+        self.assertIn("./db/init:/verify_db:ro", verify_block)
+        self.assertIn("./fixtures:/verify_fixtures:ro", verify_block)
+        self.assertIn("./instruction.md:/verify_instruction.md:ro",
+                      verify_block)
+        self.assertIn("PYTHONPATH: /app", verify_block)
+        self.assertIn("/verify_tests", verify_block)
+        for nested in (":/app/tests", ":/app/fixtures", ":/app/db",
+                       ":/app/instruction"):
+            self.assertNotIn(nested, compose_text)
         self.assertEqual(
             compose_text.count("network_mode: " + "none"), 1)
         self.assertIn("POSTGRES_USER: postgres", compose_text)
