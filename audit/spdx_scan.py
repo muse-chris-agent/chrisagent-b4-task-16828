@@ -143,8 +143,6 @@ def main(argv=None):
             for pin in IMAGE_PINS:
                 if pin_file == "Dockerfile" and not pin.startswith("python"):
                     continue
-                if pin_file == "docker-compose.yml" and pin.startswith("python"):
-                    continue
                 if pin not in text:
                     problems.append("image pin {} missing from {}".format(
                         pin, pin_file))
@@ -177,6 +175,26 @@ def main(argv=None):
                 "  verify:", 1)[0]
         if "network_mode: " + "none" not in solve_block:
             problems.append("solve service is not network isolated")
+        for marker in ("image: python:3.12.7-slim-bookworm",
+                       "working_dir: /app",
+                       'command: ["sleep", "infinity"]',
+                       "read_only: true", "cap_drop:", "- ALL",
+                       "security_opt:", "no-new-privileges:true",
+                       'user: "1000:1000"', "privileged: false",
+                       "./workspace/verify-tenant-migration:/app"):
+            if marker not in solve_block:
+                problems.append("solve marker missing: {}".format(marker))
+        for marker in ("build:", "@sha256:", "tmpfs", "depends_on",
+                       "PGHOST", "REDIS_HOST", "tenant_net",
+                       "./tests", "./solution", "./audit",
+                       "./checkpoints", "./fixtures",
+                       "./instruction.md", "./db/init"):
+            if marker in solve_block:
+                problems.append("solve marker banned: {}".format(marker))
+        if solve_block.count("./workspace/") != 1:
+            problems.append("solve must mount exactly one workspace")
+        if solve_block.count(":/app") != 1:
+            problems.append("solve must have exactly one bind mount")
 
     skip_names = {"spdx_scan.py", "SHA256SUMS", "compliance_scan.txt",
                   "spdx_inventory.json"}

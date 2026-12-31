@@ -26,8 +26,9 @@ Package layout, by responsibility:
    describe-config, stack-check, and serve commands. seed_data loads
    the synthetic fixture and generates deterministic fleets.
 
-The seed fixture lives in fixtures/seed.json in the repository and in
-the solver image. The single database init script lives in db/init.
+Seed data is generated deterministically in code by seed_data, so
+this workspace is self-contained and needs no external seed or
+database setup files while solving.
 The migration contract functions are deterministic and read no clock;
 the injected now argument is the only migration time source. Service
 persistence and caching activate only when their environment settings

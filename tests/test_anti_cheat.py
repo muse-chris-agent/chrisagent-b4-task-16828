@@ -226,7 +226,19 @@ class IntegrityTests(unittest.TestCase):
             self.assertNotIn(marker, solve_block)
         self.assertIn("./workspace/verify-tenant-migration:/app",
                       solve_block)
+        self.assertEqual(solve_block.count("./workspace/"), 1)
+        self.assertEqual(solve_block.count(":/app"), 1)
         self.assertIn("network_mode: " + "none", solve_block)
+        self.assertNotIn("build:", solve_block)
+        self.assertNotIn("@sha256:", solve_block)
+        self.assertNotIn("tmpfs", solve_block)
+        for marker in ("image: python:3.12.7-slim-bookworm",
+                       "working_dir: /app",
+                       'command: ["sleep", "infinity"]',
+                       "read_only: true", "cap_drop:", "- ALL",
+                       "security_opt:", "no-new-privileges:true",
+                       'user: "1000:1000"', "privileged: false"):
+            self.assertIn(marker, solve_block)
         for marker in ("PGHOST", "REDIS_HOST", "depends_on",
                        "tenant_net"):
             self.assertNotIn(marker, solve_block)

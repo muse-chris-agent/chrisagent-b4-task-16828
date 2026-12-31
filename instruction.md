@@ -13,11 +13,14 @@ its own fixtures and with live infrastructure checks.
 
 The runtime drivers are locked in `requirements.lock`: pg8000 1.31.2
 for Postgres and redis 5.2.1 for Redis, plus their transitive
-dependencies. The Dockerfile installs that lock file and packages only
-the starter workspace, `db/init`, `fixtures`, and this instruction.
-The compose stack runs Postgres 16.4, Redis 7.2, an API service, and
-a verify service on an internal bridge network. The solve service is
-network isolated and mounts only the starter workspace.
+dependencies. The Dockerfile installs that lock file for the api and verify
+services and packages the starter workspace, `db/init`, `fixtures`,
+and this instruction for those services. The compose stack runs
+Postgres 16.4, Redis 7.2, an API service, and a verify service on
+an internal bridge network. The solve service uses the plain
+python:3.12.7-slim-bookworm image with no build, is network
+isolated, runs read only as a non root user with all capabilities
+dropped, and mounts only the starter workspace.
 The pure migration contract functions are deterministic and offline.
 The service layer uses real Postgres, real Redis, and a real TCP HTTP
 server when the environment configures them.
