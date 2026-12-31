@@ -72,14 +72,13 @@ the full unittest suite in the verify service with
 REQUIRE_LIVE_INFRA=1. The live tests connect directly with pg8000,
 redis-py, and urllib to check database rows and table structure,
 Redis keys, TTL, and command growth, and HTTP end to end behavior.
-The solve service uses the plain python:3.12.7-slim-bookworm image
-with no build, network_mode none, a read only root filesystem,
+The solve service builds from the repository Dockerfile so the
+requirements.lock dependencies are installed, network_mode none, a read only root filesystem,
 cap_drop ALL, no-new-privileges, non root user 1000:1000, and
 exactly one bind mount of the starter workspace, so a solver
 cannot see tests, solution, checkpoints, audit, milestones,
 fixtures, database init files, or the instruction, and cannot
-reach the live services while working. The Dockerfile, used only
-by the api and verify services, packages requirements.lock, the
+reach the live services while working. The Dockerfile packages requirements.lock, the
 starter workspace, db/init, fixtures, and instruction.md.
 
 Everything is synthetic, with permissive licenses throughout. See

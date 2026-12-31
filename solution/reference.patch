@@ -1,3 +1,35 @@
+diff --git a/workspace/verify-tenant-migration/tenant_service/catalog.py b/workspace/verify-tenant-migration/tenant_service/catalog.py
+index f044fc6..4c78033 100644
+--- a/workspace/verify-tenant-migration/tenant_service/catalog.py
++++ b/workspace/verify-tenant-migration/tenant_service/catalog.py
+@@ -47,7 +47,7 @@ TARGET_SCHEMA_VERSION = 3
+ STEPS_BY_VERSION = {
+     1: ["v1_to_v2", "v2_to_v3"],
+     2: ["v2_to_v3"],
+-    3: ["v2_to_v3"],
++    3: [],
+ }
+ 
+ INVERSE_STEPS = {
+@@ -60,10 +60,18 @@ def plan_limits(plan):
+     return PLAN_LIMITS[plan]
+ 
+ 
++def plan_rank(plan):
++    return PLAN_RANK[plan]
++
++
+ def steps_for(version):
+     return list(STEPS_BY_VERSION[version])
+ 
+ 
++def inverse_steps(steps):
++    return [INVERSE_STEPS[step] for step in reversed(list(steps))]
++
++
+ def catalog_summary():
+     return {
+         "plans": {
 diff --git a/workspace/verify-tenant-migration/tenant_service/cutover_gate.py b/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
 index 46cc695..41ee69f 100644
 --- a/workspace/verify-tenant-migration/tenant_service/cutover_gate.py
@@ -38,7 +70,7 @@ index 46cc695..41ee69f 100644
 -    return trial_end < parse_timestamp(now)
 +    return trial_end <= parse_timestamp(now)
 diff --git a/workspace/verify-tenant-migration/tenant_service/engine.py b/workspace/verify-tenant-migration/tenant_service/engine.py
-index 8be57f1..ce1cb24 100644
+index cf487b1..ce1cb24 100644
 --- a/workspace/verify-tenant-migration/tenant_service/engine.py
 +++ b/workspace/verify-tenant-migration/tenant_service/engine.py
 @@ -1,16 +1,18 @@
@@ -75,15 +107,6 @@ index 8be57f1..ce1cb24 100644
      else:
          storage_gb = round(float(storage_raw), 3)
      email = normalize_email(record.get("owner_email"))
-@@ -65,7 +67,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
-     result = {key: core[key] for key in output_keys() if key != "migration"}
-     result["migration"] = {
-         "from_version": version,
--        "steps": steps_for(version) if version != 3 else ["v2_to_v3"],
-+        "steps": steps_for(version),
-         "checksum": record_checksum(core),
-     }
-     return result
 @@ -73,44 +75,81 @@ def migrate_tenant(record, now=DEFAULT_NOW):
  
  def migrate_batch(records, now=DEFAULT_NOW, checkpoint=None):
@@ -178,8 +201,22 @@ index 8be57f1..ce1cb24 100644
  
  
  def plan_migration(records, now=DEFAULT_NOW):
+diff --git a/workspace/verify-tenant-migration/tenant_service/models.py b/workspace/verify-tenant-migration/tenant_service/models.py
+index 02f8964..5c6c25b 100644
+--- a/workspace/verify-tenant-migration/tenant_service/models.py
++++ b/workspace/verify-tenant-migration/tenant_service/models.py
+@@ -117,6 +117,9 @@ class Checkpoint:
+                           if str(item).strip()})
+         return cls(cleaned)
+ 
++    def merged(self, new_ids):
++        return Checkpoint(sorted(set(self.completed_ids) | set(new_ids)))
++
+     def to_dict(self):
+         return {"completed_ids": list(self.completed_ids)}
+ 
 diff --git a/workspace/verify-tenant-migration/tenant_service/normalization.py b/workspace/verify-tenant-migration/tenant_service/normalization.py
-index 37cdc76..dd79f3b 100644
+index f3127fd..dd79f3b 100644
 --- a/workspace/verify-tenant-migration/tenant_service/normalization.py
 +++ b/workspace/verify-tenant-migration/tenant_service/normalization.py
 @@ -1,44 +1,52 @@
@@ -256,18 +293,17 @@ index 37cdc76..dd79f3b 100644
          raise MigrationError("invalid_email")
      return email
  
-@@ -76,9 +84,7 @@ def parse_timestamp(value):
+@@ -76,21 +84,23 @@ def parse_timestamp(value):
  
  
  def format_timestamp(value):
 -    """Render a timestamp for the v3 record."""
--    if isinstance(value, str) and "T" in value:
--        return value.strip()
+-    return value.strip() if isinstance(value, str) else str(value)
 +    """Render a timestamp in UTC with second precision and a Z suffix."""
-     return parse_timestamp(value).strftime("%Y-%m-%dT%H:%M:%SZ")
++    return parse_timestamp(value).strftime("%Y-%m-%dT%H:%M:%SZ")
  
  
-@@ -86,13 +92,15 @@ def normalize_features(raw):
+ def normalize_features(raw):
      if not isinstance(raw, list) or any(
              not isinstance(item, str) for item in raw):
          raise MigrationError("invalid_features")
@@ -285,7 +321,7 @@ index 37cdc76..dd79f3b 100644
  
  def operator_label(text):
      """Collapse whitespace for operator facing labels and log lines."""
--    return _WHITESPACE.sub(" ", str(text).strip())
+-    return str(text).strip()
 +    return collapse_whitespace(str(text))
 diff --git a/workspace/verify-tenant-migration/tenant_service/reconciler.py b/workspace/verify-tenant-migration/tenant_service/reconciler.py
 index d79ba60..c9fc2a2 100644

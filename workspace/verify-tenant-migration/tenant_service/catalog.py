@@ -47,7 +47,7 @@ TARGET_SCHEMA_VERSION = 3
 STEPS_BY_VERSION = {
     1: ["v1_to_v2", "v2_to_v3"],
     2: ["v2_to_v3"],
-    3: [],
+    3: ["v2_to_v3"],
 }
 
 INVERSE_STEPS = {
@@ -60,16 +60,8 @@ def plan_limits(plan):
     return PLAN_LIMITS[plan]
 
 
-def plan_rank(plan):
-    return PLAN_RANK[plan]
-
-
 def steps_for(version):
     return list(STEPS_BY_VERSION[version])
-
-
-def inverse_steps(steps):
-    return [INVERSE_STEPS[step] for step in reversed(list(steps))]
 
 
 def catalog_summary():

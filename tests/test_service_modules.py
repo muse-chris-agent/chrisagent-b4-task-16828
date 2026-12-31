@@ -519,6 +519,9 @@ class HttpServerTests(unittest.TestCase):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait(timeout=5)
+            finally:
+                if proc.stdout is not None:
+                    proc.stdout.close()
 
 
 class StackTests(unittest.TestCase):

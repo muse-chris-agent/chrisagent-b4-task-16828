@@ -59,7 +59,7 @@ services:
     networks:
       - tenant_net
   solve:
-    image: python:3.12.7-slim-bookworm
+    build: .
     working_dir: /app
     command: ["sleep", "infinity"]
     network_mode: none

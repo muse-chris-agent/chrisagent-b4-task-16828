@@ -71,11 +71,6 @@ class TenantRow:
                 if key != "migration"}
         return cls.from_core(core)
 
-    def over_quota(self):
-        return (self.seats_used > self.seats_limit
-                or self.storage_gb > self.storage_limit_gb)
-
-
 @dataclass
 class OutboxEvent:
     event_id: str
@@ -121,9 +116,6 @@ class Checkpoint:
                           for item in data["completed_ids"]
                           if str(item).strip()})
         return cls(cleaned)
-
-    def merged(self, new_ids):
-        return Checkpoint(sorted(set(self.completed_ids) | set(new_ids)))
 
     def to_dict(self):
         return {"completed_ids": list(self.completed_ids)}

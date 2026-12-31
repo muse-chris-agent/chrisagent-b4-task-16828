@@ -1,8 +1,8 @@
 diff --git a/workspace/verify-tenant-migration/migrate.py b/workspace/verify-tenant-migration/migrate.py
-index 46a2164..d468a76 100644
+index 764c42f..39e4f8e 100644
 --- a/workspace/verify-tenant-migration/migrate.py
 +++ b/workspace/verify-tenant-migration/migrate.py
-@@ -74,7 +74,7 @@ SERVICE_MODULES = [
+@@ -73,7 +73,7 @@ SERVICE_MODULES = [
  
  
  def normalize_slug(raw):
@@ -11,8 +11,36 @@ index 46a2164..d468a76 100644
  
  
  def migrate_tenant(record, now=DEFAULT_NOW):
+diff --git a/workspace/verify-tenant-migration/tenant_service/__init__.py b/workspace/verify-tenant-migration/tenant_service/__init__.py
+index a44eb6c..369de20 100644
+--- a/workspace/verify-tenant-migration/tenant_service/__init__.py
++++ b/workspace/verify-tenant-migration/tenant_service/__init__.py
+@@ -10,9 +10,8 @@ or Redis live behind explicit construction in the entry points.
+ """
+ 
+ from .engine import (DEFAULT_NOW, migrate_batch, migrate_tenant,
+-                     plan_migration, rollback_plan)
++                     normalize_slug, plan_migration, rollback_plan)
+ from .errors import MigrationError
+-from .normalization import normalize_slug
+ 
+ __all__ = [
+     "DEFAULT_NOW",
+diff --git a/workspace/verify-tenant-migration/tenant_service/catalog.py b/workspace/verify-tenant-migration/tenant_service/catalog.py
+index f044fc6..6fcd7d3 100644
+--- a/workspace/verify-tenant-migration/tenant_service/catalog.py
++++ b/workspace/verify-tenant-migration/tenant_service/catalog.py
+@@ -47,7 +47,7 @@ TARGET_SCHEMA_VERSION = 3
+ STEPS_BY_VERSION = {
+     1: ["v1_to_v2", "v2_to_v3"],
+     2: ["v2_to_v3"],
+-    3: ["v2_to_v3"],
++    3: [],
+ }
+ 
+ INVERSE_STEPS = {
 diff --git a/workspace/verify-tenant-migration/tenant_service/engine.py b/workspace/verify-tenant-migration/tenant_service/engine.py
-index 8be57f1..84114ea 100644
+index cf487b1..84114ea 100644
 --- a/workspace/verify-tenant-migration/tenant_service/engine.py
 +++ b/workspace/verify-tenant-migration/tenant_service/engine.py
 @@ -1,120 +1,336 @@
@@ -315,7 +343,7 @@ index 8be57f1..84114ea 100644
      result = {key: core[key] for key in output_keys() if key != "migration"}
      result["migration"] = {
 -        "from_version": version,
--        "steps": steps_for(version) if version != 3 else ["v2_to_v3"],
+-        "steps": steps_for(version),
 -        "checksum": record_checksum(core),
 +        "from_version": row.version,
 +        "steps": steps_for(row.version),
@@ -416,3 +444,35 @@ index 8be57f1..84114ea 100644
 +    result = migrate_batch(copy.deepcopy(list(records)), now=now)
      result["dry_run"] = True
      return result
+diff --git a/workspace/verify-tenant-migration/tenant_service/models.py b/workspace/verify-tenant-migration/tenant_service/models.py
+index 02f8964..5c6c25b 100644
+--- a/workspace/verify-tenant-migration/tenant_service/models.py
++++ b/workspace/verify-tenant-migration/tenant_service/models.py
+@@ -117,6 +117,9 @@ class Checkpoint:
+                           if str(item).strip()})
+         return cls(cleaned)
+ 
++    def merged(self, new_ids):
++        return Checkpoint(sorted(set(self.completed_ids) | set(new_ids)))
++
+     def to_dict(self):
+         return {"completed_ids": list(self.completed_ids)}
+ 
+diff --git a/workspace/verify-tenant-migration/tenant_service/reconciler.py b/workspace/verify-tenant-migration/tenant_service/reconciler.py
+index d79ba60..bdb0e8d 100644
+--- a/workspace/verify-tenant-migration/tenant_service/reconciler.py
++++ b/workspace/verify-tenant-migration/tenant_service/reconciler.py
+@@ -8,10 +8,12 @@ between the stored row and its provenance block is detectable offline.
+ """
+ 
+ import hashlib
++import json
+ 
+ 
+ def record_checksum(core):
+-    return hashlib.sha256(repr(core).encode("utf-8")).hexdigest()
++    canonical = json.dumps(core, sort_keys=True, separators=(",", ":"))
++    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+ 
+ 
+ def core_of(record):

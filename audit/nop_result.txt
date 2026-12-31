@@ -9,6 +9,7 @@ test_real_driver_and_server_surface (test_anti_cheat.IntegrityTests.test_real_dr
 test_repository_infrastructure_when_present (test_anti_cheat.IntegrityTests.test_repository_infrastructure_when_present) ... ok
 test_starter_package_shape (test_anti_cheat.IntegrityTests.test_starter_package_shape) ... ok
 test_live_postgres_redis_http_end_to_end (test_live_integration.LiveIntegrationTests.test_live_postgres_redis_http_end_to_end) ... skipped 'live infrastructure not configured'
+test_migrate_then_reconcile_is_clean (test_live_integration.OfflineReconcileTests.test_migrate_then_reconcile_is_clean) ... FAIL
 test_batch_blocked_and_quarantined_split (test_migration.BatchTests.test_batch_blocked_and_quarantined_split) ... FAIL
 test_batch_ordering_by_plan_then_slug (test_migration.BatchTests.test_batch_ordering_by_plan_then_slug) ... FAIL
 test_blocked_record_does_not_claim_slug (test_migration.BatchTests.test_blocked_record_does_not_claim_slug) ... FAIL
@@ -58,7 +59,7 @@ test_slug_basic (test_migration.SlugTests.test_slug_basic) ... FAIL
 test_slug_empty_raises (test_migration.SlugTests.test_slug_empty_raises) ... FAIL
 test_slug_truncates_to_40_without_trailing_hyphen (test_migration.SlugTests.test_slug_truncates_to_40_without_trailing_hyphen) ... FAIL
 test_slug_unicode_accents (test_migration.SlugTests.test_slug_unicode_accents) ... FAIL
-test_checkpoint_model_normalizes (test_service_modules.AdapterAndSeedTests.test_checkpoint_model_normalizes) ... ok
+test_checkpoint_model_normalizes (test_service_modules.AdapterAndSeedTests.test_checkpoint_model_normalizes) ... ERROR
 test_memory_cache_fallback (test_service_modules.AdapterAndSeedTests.test_memory_cache_fallback) ... ok
 test_postgres_adapter_sql_and_close (test_service_modules.AdapterAndSeedTests.test_postgres_adapter_sql_and_close) ... ok
 test_redis_cache_live_branch_and_duplicate_guard (test_service_modules.AdapterAndSeedTests.test_redis_cache_live_branch_and_duplicate_guard) ... ok
@@ -67,10 +68,7 @@ test_single_sql_init_script_with_rls (test_service_modules.AdapterAndSeedTests.t
 test_api_health_plan_migrate_and_tenant_read (test_service_modules.ApiAndCliTests.test_api_health_plan_migrate_and_tenant_read) ... ok
 test_cli_plan_migrate_and_config (test_service_modules.ApiAndCliTests.test_cli_plan_migrate_and_config) ... ok
 test_config_environment_parts (test_service_modules.ApiAndCliTests.test_config_environment_parts) ... ok
-test_script_serve_entrypoint_stays_up (test_service_modules.HttpServerTests.test_script_serve_entrypoint_stays_up) ... /usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=3 encoding='utf-8'>
-  if method() is not None:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
+test_script_serve_entrypoint_stays_up (test_service_modules.HttpServerTests.test_script_serve_entrypoint_stays_up) ... ok
 test_threading_http_server_end_to_end (test_service_modules.HttpServerTests.test_threading_http_server_end_to_end) ... ok
 test_run_service_stack_report (test_service_modules.StackTests.test_run_service_stack_report) ... ok
 test_dual_write_outbox_replay_is_idempotent (test_service_modules.StoreTests.test_dual_write_outbox_replay_is_idempotent) ... ok
@@ -81,17 +79,17 @@ test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.t
 ERROR: test_at_limit_is_allowed_over_limit_blocked (test_migration.SingleTenantTests.test_at_limit_is_allowed_over_limit_blocked)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 118, in test_at_limit_is_allowed_over_limit_blocked
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 118, in test_at_limit_is_allowed_over_limit_blocked
     m.migrate_tenant(v1(users=50, storage_mb=512000), now=NOW)
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/migrate.py", line 81, in migrate_tenant
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/migrate.py", line 80, in migrate_tenant
     return engine.migrate_tenant(record, now=now)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/tenant_service/engine.py", line 47, in migrate_tenant
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/tenant_service/engine.py", line 47, in migrate_tenant
     evaluate_blocking(status, trial_end, plan, seats, storage_gb, now)
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/tenant_service/cutover_gate.py", line 43, in evaluate_blocking
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/tenant_service/cutover_gate.py", line 43, in evaluate_blocking
     return CutoverGate().evaluate(
            ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/tenant_service/cutover_gate.py", line 21, in evaluate
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/tenant_service/cutover_gate.py", line 21, in evaluate
     raise MigrationError("blocked_over_quota")
 tenant_service.errors.MigrationError: blocked_over_quota
 
@@ -99,18 +97,18 @@ tenant_service.errors.MigrationError: blocked_over_quota
 ERROR: test_plan_aliases_and_limits (test_migration.SingleTenantTests.test_plan_aliases_and_limits)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 110, in test_plan_aliases_and_limits
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 110, in test_plan_aliases_and_limits
     free = m.migrate_tenant(v1(plan="starter", users=5, storage_mb=10240), now=NOW)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/migrate.py", line 81, in migrate_tenant
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/migrate.py", line 80, in migrate_tenant
     return engine.migrate_tenant(record, now=now)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/tenant_service/engine.py", line 47, in migrate_tenant
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/tenant_service/engine.py", line 47, in migrate_tenant
     evaluate_blocking(status, trial_end, plan, seats, storage_gb, now)
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/tenant_service/cutover_gate.py", line 43, in evaluate_blocking
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/tenant_service/cutover_gate.py", line 43, in evaluate_blocking
     return CutoverGate().evaluate(
            ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/tenant_service/cutover_gate.py", line 21, in evaluate
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/tenant_service/cutover_gate.py", line 21, in evaluate
     raise MigrationError("blocked_over_quota")
 tenant_service.errors.MigrationError: blocked_over_quota
 
@@ -118,24 +116,41 @@ tenant_service.errors.MigrationError: blocked_over_quota
 ERROR: test_v2_migration_and_offset_date (test_migration.SingleTenantTests.test_v2_migration_and_offset_date)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 99, in test_v2_migration_and_offset_date
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 99, in test_v2_migration_and_offset_date
     out = m.migrate_tenant(v2(), now=NOW)
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/migrate.py", line 81, in migrate_tenant
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/migrate.py", line 80, in migrate_tenant
     return engine.migrate_tenant(record, now=now)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/tenant_service/engine.py", line 33, in migrate_tenant
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/tenant_service/engine.py", line 33, in migrate_tenant
     plan = validation.check_plan(record)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/tmp/tmp.WOiPzVfINw/nop/workspace/verify-tenant-migration/tenant_service/validation.py", line 40, in check_plan
+  File "/tmp/tmp.JOMHKudS8n/nop/workspace/verify-tenant-migration/tenant_service/validation.py", line 40, in check_plan
     raise MigrationError("invalid_plan")
 tenant_service.errors.MigrationError: invalid_plan
+
+======================================================================
+ERROR: test_checkpoint_model_normalizes (test_service_modules.AdapterAndSeedTests.test_checkpoint_model_normalizes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_service_modules.py", line 432, in test_checkpoint_model_normalizes
+    merged = checkpoint.merged(["t-202"])
+             ^^^^^^^^^^^^^^^^^
+AttributeError: 'Checkpoint' object has no attribute 'merged'
+
+======================================================================
+FAIL: test_migrate_then_reconcile_is_clean (test_live_integration.OfflineReconcileTests.test_migrate_then_reconcile_is_clean)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_live_integration.py", line 355, in test_migrate_then_reconcile_is_clean
+    self.assertEqual(result["summary"]["migrated"], 1)
+AssertionError: 0 != 1
 
 ======================================================================
 FAIL: test_batch_blocked_and_quarantined_split (test_migration.BatchTests.test_batch_blocked_and_quarantined_split)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 258, in test_batch_blocked_and_quarantined_split
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 258, in test_batch_blocked_and_quarantined_split
     self.assertEqual([r["id"] for r in result["migrated"]], ["t-020"])
 AssertionError: Lists differ: ['t-020', 't-021'] != ['t-020']
 
@@ -150,7 +165,7 @@ First extra element 1:
 FAIL: test_batch_ordering_by_plan_then_slug (test_migration.BatchTests.test_batch_ordering_by_plan_then_slug)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 242, in test_batch_ordering_by_plan_then_slug
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 242, in test_batch_ordering_by_plan_then_slug
     self.assertEqual([r["slug"] for r in result["migrated"]],
 AssertionError: Lists differ: ['free-one', 'pro-one', 'ent-one', 'pro-alpha'] != ['ent-one', 'pro-alpha', 'pro-one', 'free-one']
 
@@ -165,7 +180,7 @@ First differing element 0:
 FAIL: test_blocked_record_does_not_claim_slug (test_migration.BatchTests.test_blocked_record_does_not_claim_slug)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 290, in test_blocked_record_does_not_claim_slug
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 290, in test_blocked_record_does_not_claim_slug
     self.assertEqual([r["id"] for r in result["migrated"]], ["t-051"])
 AssertionError: Lists differ: ['t-050', 't-051'] != ['t-051']
 
@@ -184,7 +199,7 @@ First extra element 1:
 FAIL: test_checkpoint_preserves_unknown_ids (test_migration.BatchTests.test_checkpoint_preserves_unknown_ids)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 307, in test_checkpoint_preserves_unknown_ids
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 307, in test_checkpoint_preserves_unknown_ids
     self.assertEqual(result["checkpoint"]["completed_ids"],
 AssertionError: Lists differ: ['t-001'] != ['t-001', 't-999']
 
@@ -199,7 +214,7 @@ First extra element 1:
 FAIL: test_checkpoint_resume_skips_completed (test_migration.BatchTests.test_checkpoint_resume_skips_completed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 298, in test_checkpoint_resume_skips_completed
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 298, in test_checkpoint_resume_skips_completed
     self.assertEqual(resumed["summary"]["skipped_checkpoint"], 2)
 AssertionError: 0 != 2
 
@@ -207,7 +222,7 @@ AssertionError: 0 != 2
 FAIL: test_duplicate_id_quarantined (test_migration.BatchTests.test_duplicate_id_quarantined)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 280, in test_duplicate_id_quarantined
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 280, in test_duplicate_id_quarantined
     self.assertEqual(len(result["migrated"]), 1)
 AssertionError: 2 != 1
 
@@ -215,7 +230,7 @@ AssertionError: 2 != 1
 FAIL: test_duplicate_slug_first_id_wins (test_migration.BatchTests.test_duplicate_slug_first_id_wins)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 272, in test_duplicate_slug_first_id_wins
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 272, in test_duplicate_slug_first_id_wins
     self.assertEqual([r["id"] for r in result["migrated"]], ["t-030"])
 AssertionError: Lists differ: ['t-031', 't-030'] != ['t-030']
 
@@ -234,7 +249,7 @@ First extra element 1:
 FAIL: test_noop_counted_in_batch (test_migration.BatchTests.test_noop_counted_in_batch)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 315, in test_noop_counted_in_batch
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 315, in test_noop_counted_in_batch
     self.assertEqual(result["summary"]["noop"], 1)
 AssertionError: 0 != 1
 
@@ -242,7 +257,7 @@ AssertionError: 0 != 1
 FAIL: test_rollback_reverse_order_and_steps (test_migration.RollbackTests.test_rollback_reverse_order_and_steps)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 341, in test_rollback_reverse_order_and_steps
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 341, in test_rollback_reverse_order_and_steps
     self.assertEqual(by_id["t-070"]["steps"], ["v3_to_v2", "v2_to_v1"])
 AssertionError: Lists differ: ['v3_to_v2'] != ['v3_to_v2', 'v2_to_v1']
 
@@ -257,7 +272,7 @@ First extra element 1:
 FAIL: test_rollback_skips_noop (test_migration.RollbackTests.test_rollback_skips_noop)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 349, in test_rollback_skips_noop
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 349, in test_rollback_skips_noop
     self.assertEqual(m.rollback_plan([noop]), [])
 AssertionError: Lists differ: [{'id': 't-001', 'steps': ['v3_to_v2'], 'target_version': 2}] != []
 
@@ -272,7 +287,7 @@ First extra element 0:
 FAIL: test_large_fleet_and_resume_at_scale (test_migration.ScaleTests.test_large_fleet_and_resume_at_scale)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 386, in test_large_fleet_and_resume_at_scale
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 386, in test_large_fleet_and_resume_at_scale
     self.assertEqual(resumed["summary"]["skipped_checkpoint"], 750)
 AssertionError: 0 != 750
 
@@ -280,7 +295,7 @@ AssertionError: 0 != 750
 FAIL: test_mixed_fleet_invariants (test_migration.ScaleTests.test_mixed_fleet_invariants)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 421, in test_mixed_fleet_invariants
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 421, in test_mixed_fleet_invariants
     self.assertEqual(record["migration"]["checksum"], digest)
 AssertionError: 'd16f61de1f1f2fc99a9bf9c7c2e8c9792a2a12590eceeeef5faebbd4d0f0769e' != '717672b4435de8a06369fb5a583b050da86f245e57114479a548c9438971bdee'
 - d16f61de1f1f2fc99a9bf9c7c2e8c9792a2a12590eceeeef5faebbd4d0f0769e
@@ -291,7 +306,7 @@ AssertionError: 'd16f61de1f1f2fc99a9bf9c7c2e8c9792a2a12590eceeeef5faebbd4d0f0769
 FAIL: test_seed_fleet_exact_outcome (test_migration.ScaleTests.test_seed_fleet_exact_outcome)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 368, in test_seed_fleet_exact_outcome
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 368, in test_seed_fleet_exact_outcome
     self.assertEqual(result["blocked"],
 AssertionError: Lists differ: [] != [{'id': 't-102', 'reason': 'blocked_suspended'}]
 
@@ -306,7 +321,7 @@ First extra element 0:
 FAIL: test_checksum_is_canonical (test_migration.SingleTenantTests.test_checksum_is_canonical)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 94, in test_checksum_is_canonical
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 94, in test_checksum_is_canonical
     self.assertEqual(out["migration"]["checksum"], expected)
 AssertionError: 'a2a06fa466ec5b579fdaa03b76eab5ba17f81df3e0d0e3070e789366e16b1057' != '2cb2072c060e25d995c1de190071a3f65aae955b2d0166c31d311a834de5e4ca'
 - a2a06fa466ec5b579fdaa03b76eab5ba17f81df3e0d0e3070e789366e16b1057
@@ -317,7 +332,7 @@ AssertionError: 'a2a06fa466ec5b579fdaa03b76eab5ba17f81df3e0d0e3070e789366e16b105
 FAIL: test_feature_aliases_dedup_sorted (test_migration.SingleTenantTests.test_feature_aliases_dedup_sorted)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 182, in test_feature_aliases_dedup_sorted
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 182, in test_feature_aliases_dedup_sorted
     self.assertEqual(out["features"],
 AssertionError: Lists differ: ['custom_domain', 'custom_domain', 'api_acc[40 chars]log'] != ['analytics', 'api_access', 'audit_log', 'custom_domain']
 
@@ -341,7 +356,7 @@ First extra element 4:
 FAIL: test_schema_and_numeric_edge_cases (test_migration.SingleTenantTests.test_schema_and_numeric_edge_cases) (storage=nan)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 215, in test_schema_and_numeric_edge_cases
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 215, in test_schema_and_numeric_edge_cases
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -349,7 +364,7 @@ AssertionError: ValueError not raised
 FAIL: test_schema_and_numeric_edge_cases (test_migration.SingleTenantTests.test_schema_and_numeric_edge_cases) (storage=inf)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 217, in test_schema_and_numeric_edge_cases
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 217, in test_schema_and_numeric_edge_cases
     self.assertEqual(str(ctx.exception), "invalid_storage")
 AssertionError: 'blocked_over_quota' != 'invalid_storage'
 - blocked_over_quota
@@ -360,7 +375,7 @@ AssertionError: 'blocked_over_quota' != 'invalid_storage'
 FAIL: test_schema_and_numeric_edge_cases (test_migration.SingleTenantTests.test_schema_and_numeric_edge_cases) (storage=-inf)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 215, in test_schema_and_numeric_edge_cases
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 215, in test_schema_and_numeric_edge_cases
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -368,7 +383,7 @@ AssertionError: ValueError not raised
 FAIL: test_schema_and_numeric_edge_cases (test_migration.SingleTenantTests.test_schema_and_numeric_edge_cases)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 221, in test_schema_and_numeric_edge_cases
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 221, in test_schema_and_numeric_edge_cases
     self.assertEqual(str(ctx.exception), "missing_trial_end")
 AssertionError: 'invalid_trial_end' != 'missing_trial_end'
 - invalid_trial_end
@@ -379,7 +394,7 @@ AssertionError: 'invalid_trial_end' != 'missing_trial_end'
 FAIL: test_suspended_and_trial_blocking (test_migration.SingleTenantTests.test_suspended_and_trial_blocking)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 127, in test_suspended_and_trial_blocking
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 127, in test_suspended_and_trial_blocking
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -387,7 +402,7 @@ AssertionError: ValueError not raised
 FAIL: test_v1_full_migration (test_migration.SingleTenantTests.test_v1_full_migration)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 80, in test_v1_full_migration
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 80, in test_v1_full_migration
     self.assertEqual(out["storage_gb"], 2.0)
 AssertionError: 2.048 != 2.0
 
@@ -395,7 +410,7 @@ AssertionError: 2.048 != 2.0
 FAIL: test_v3_noop_idempotent (test_migration.SingleTenantTests.test_v3_noop_idempotent)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 188, in test_v3_noop_idempotent
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 188, in test_v3_noop_idempotent
     self.assertEqual(twice["migration"]["steps"], [])
 AssertionError: Lists differ: ['v2_to_v3'] != []
 
@@ -410,7 +425,7 @@ First extra element 0:
 FAIL: test_v3_trial_noop_without_trial_end (test_migration.SingleTenantTests.test_v3_trial_noop_without_trial_end)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 205, in test_v3_trial_noop_without_trial_end
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 205, in test_v3_trial_noop_without_trial_end
     self.assertEqual(again["migration"]["steps"], [])
 AssertionError: Lists differ: ['v2_to_v3'] != []
 
@@ -425,7 +440,7 @@ First extra element 0:
 FAIL: test_validation_precedence (test_migration.SingleTenantTests.test_validation_precedence)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 176, in test_validation_precedence
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 176, in test_validation_precedence
     self.assertEqual(str(ctx.exception), "blocked_suspended")
 AssertionError: 'blocked_over_quota' != 'blocked_suspended'
 - blocked_over_quota
@@ -436,7 +451,7 @@ AssertionError: 'blocked_over_quota' != 'blocked_suspended'
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='missing_field', over={'plan': '   '})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 168, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 168, in test_validation_reason_codes
     self.assertEqual(str(ctx.exception), reason)
 AssertionError: 'invalid_plan' != 'missing_field'
 - invalid_plan
@@ -447,7 +462,7 @@ AssertionError: 'invalid_plan' != 'missing_field'
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='missing_field', over={'region': ''})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -455,7 +470,7 @@ AssertionError: ValueError not raised
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='missing_field', over={'owner_email': ' '})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 168, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 168, in test_validation_reason_codes
     self.assertEqual(str(ctx.exception), reason)
 AssertionError: 'invalid_email' != 'missing_field'
 - invalid_email
@@ -466,7 +481,7 @@ AssertionError: 'invalid_email' != 'missing_field'
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='missing_field', over={'created_at': '  '})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 168, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 168, in test_validation_reason_codes
     self.assertEqual(str(ctx.exception), reason)
 AssertionError: 'invalid_created_at' != 'missing_field'
 - invalid_created_at
@@ -477,7 +492,7 @@ AssertionError: 'invalid_created_at' != 'missing_field'
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='invalid_name', over={'name': '!!!'})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -485,7 +500,7 @@ AssertionError: ValueError not raised
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='invalid_region', over={'region': 'moon-1'})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -493,7 +508,7 @@ AssertionError: ValueError not raised
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='invalid_status', over={'status': 'pending'})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -501,7 +516,7 @@ AssertionError: ValueError not raised
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='invalid_seats', over={'users': True})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -509,7 +524,7 @@ AssertionError: ValueError not raised
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='invalid_seats', over={'users': 1.5})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -517,7 +532,7 @@ AssertionError: ValueError not raised
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='invalid_storage', over={'storage_mb': -5})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -525,7 +540,7 @@ AssertionError: ValueError not raised
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='invalid_email', over={'owner_email': 'a@b'})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -533,7 +548,7 @@ AssertionError: ValueError not raised
 FAIL: test_validation_reason_codes (test_migration.SingleTenantTests.test_validation_reason_codes) (reason='unknown_feature', over={'addons': ['teleport']})
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 166, in test_validation_reason_codes
     with self.assertRaises(ValueError) as ctx:
 AssertionError: ValueError not raised
 
@@ -541,7 +556,7 @@ AssertionError: ValueError not raised
 FAIL: test_slug_basic (test_migration.SlugTests.test_slug_basic)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 54, in test_slug_basic
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 54, in test_slug_basic
     self.assertEqual(m.normalize_slug("  Acme   Corp! "), "acme-corp")
 AssertionError: 'acme---corp!' != 'acme-corp'
 - acme---corp!
@@ -553,7 +568,7 @@ AssertionError: 'acme---corp!' != 'acme-corp'
 FAIL: test_slug_empty_raises (test_migration.SlugTests.test_slug_empty_raises)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 66, in test_slug_empty_raises
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 66, in test_slug_empty_raises
     with self.assertRaises(ValueError):
 AssertionError: ValueError not raised
 
@@ -561,7 +576,7 @@ AssertionError: ValueError not raised
 FAIL: test_slug_truncates_to_40_without_trailing_hyphen (test_migration.SlugTests.test_slug_truncates_to_40_without_trailing_hyphen)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 62, in test_slug_truncates_to_40_without_trailing_hyphen
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 62, in test_slug_truncates_to_40_without_trailing_hyphen
     self.assertEqual(slug, "a" * 39)
 AssertionError: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbb' != 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 - aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbb
@@ -573,7 +588,7 @@ AssertionError: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbb' != 'aaaaaaaaaaaaa
 FAIL: test_slug_unicode_accents (test_migration.SlugTests.test_slug_unicode_accents)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.WOiPzVfINw/nop/tests/test_migration.py", line 57, in test_slug_unicode_accents
+  File "/tmp/tmp.JOMHKudS8n/nop/tests/test_migration.py", line 57, in test_slug_unicode_accents
     self.assertEqual(m.normalize_slug("Cafe\u0301 Labs"), "cafe-labs")
 AssertionError: 'café-labs' != 'cafe-labs'
 - café-labs
@@ -582,6 +597,6 @@ AssertionError: 'café-labs' != 'cafe-labs'
 
 
 ----------------------------------------------------------------------
-Ran 59 tests in 2.510s
+Ran 60 tests in 2.485s
 
-FAILED (failures=40, errors=3, skipped=1)
+FAILED (failures=41, errors=4, skipped=1)

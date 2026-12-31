@@ -11,7 +11,6 @@ reason code, duplicates resolve in id order, checkpoint resume skips
 finished tenants, and live runs persist and cache migrated tenants.
 """
 
-import hashlib
 import io
 import json
 import pathlib
@@ -93,14 +92,6 @@ def plan_migration(records, now=DEFAULT_NOW):
     return engine.plan_migration(records, now=now)
 
 
-def record_fingerprint(record):
-    """Stable fingerprint of a record core for operator comparisons."""
-    core = {key: value for key, value in record.items()
-            if key != "migration"}
-    canonical = json.dumps(core, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-
-
 def _probe_record():
     return {
         "tenant_id": "stack-probe",
@@ -176,17 +167,12 @@ def _readiness(api, records, now):
         "sample": {
             "id": tenant_id,
             "slug": row.slug,
-            "label": normalization.operator_label("  Stack   Probe  "),
             "plan": normalization.normalize_plan(sample["plan"]),
             "region": normalization.normalize_region(sample["region"]),
             "status": normalization.normalize_status(sample["status"]),
-            "rank": catalog.plan_rank(plan),
             "steps": catalog.steps_for(version),
-            "inverse_steps": catalog.inverse_steps(
-                catalog.steps_for(version)),
             "gate": gate_report,
             "trial_expired": cutover_gate.trial_expired(trial_end, now),
-            "over_quota": row.over_quota(),
             "checkpoint": checkpoint.to_dict(),
             "summary_balanced": summary.balanced(),
             "event": models.OutboxEvent.from_dict(event.to_dict()).to_dict(),
@@ -300,7 +286,7 @@ def _cache_probe(api, migrated):
             "migration": {
                 "from_version": 1,
                 "steps": ["v1_to_v2", "v2_to_v3"],
-                "checksum": record_fingerprint({"id": "stack-probe"}),
+                "checksum": "stack-probe",
             },
         }
     changed = api.cache.put_tenant(probe)

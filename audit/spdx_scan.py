@@ -143,6 +143,9 @@ def main(argv=None):
             for pin in IMAGE_PINS:
                 if pin_file == "Dockerfile" and not pin.startswith("python"):
                     continue
+                if pin_file == "docker-compose.yml" and pin.startswith(
+                        "python"):
+                    continue
                 if pin not in text:
                     problems.append("image pin {} missing from {}".format(
                         pin, pin_file))
@@ -183,7 +186,7 @@ def main(argv=None):
                 "  verify:", 1)[0]
         if "network_mode: " + "none" not in solve_block:
             problems.append("solve service is not network isolated")
-        for marker in ("image: python:3.12.7-slim-bookworm",
+        for marker in ("build: .",
                        "working_dir: /app",
                        'command: ["sleep", "infinity"]',
                        "read_only: true", "cap_drop:", "- ALL",
@@ -192,7 +195,7 @@ def main(argv=None):
                        "./workspace/verify-tenant-migration:/app"):
             if marker not in solve_block:
                 problems.append("solve marker missing: {}".format(marker))
-        for marker in ("build:", "@sha256:", "tmpfs", "depends_on",
+        for marker in ("@sha256:", "tmpfs", "depends_on",
                        "PGHOST", "REDIS_HOST", "tenant_net",
                        "./tests", "./solution", "./audit",
                        "./checkpoints", "./fixtures",

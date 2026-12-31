@@ -9,6 +9,7 @@ test_real_driver_and_server_surface (test_anti_cheat.IntegrityTests.test_real_dr
 test_repository_infrastructure_when_present (test_anti_cheat.IntegrityTests.test_repository_infrastructure_when_present) ... ok
 test_starter_package_shape (test_anti_cheat.IntegrityTests.test_starter_package_shape) ... ok
 test_live_postgres_redis_http_end_to_end (test_live_integration.LiveIntegrationTests.test_live_postgres_redis_http_end_to_end) ... skipped 'live infrastructure not configured'
+test_migrate_then_reconcile_is_clean (test_live_integration.OfflineReconcileTests.test_migrate_then_reconcile_is_clean) ... ok
 test_batch_blocked_and_quarantined_split (test_migration.BatchTests.test_batch_blocked_and_quarantined_split) ... ok
 test_batch_ordering_by_plan_then_slug (test_migration.BatchTests.test_batch_ordering_by_plan_then_slug) ... ok
 test_blocked_record_does_not_claim_slug (test_migration.BatchTests.test_blocked_record_does_not_claim_slug) ... ok
@@ -51,10 +52,7 @@ test_single_sql_init_script_with_rls (test_service_modules.AdapterAndSeedTests.t
 test_api_health_plan_migrate_and_tenant_read (test_service_modules.ApiAndCliTests.test_api_health_plan_migrate_and_tenant_read) ... ok
 test_cli_plan_migrate_and_config (test_service_modules.ApiAndCliTests.test_cli_plan_migrate_and_config) ... ok
 test_config_environment_parts (test_service_modules.ApiAndCliTests.test_config_environment_parts) ... ok
-test_script_serve_entrypoint_stays_up (test_service_modules.HttpServerTests.test_script_serve_entrypoint_stays_up) ... /usr/lib/python3.12/unittest/case.py:589: ResourceWarning: unclosed file <_io.TextIOWrapper name=3 encoding='utf-8'>
-  if method() is not None:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
+test_script_serve_entrypoint_stays_up (test_service_modules.HttpServerTests.test_script_serve_entrypoint_stays_up) ... ok
 test_threading_http_server_end_to_end (test_service_modules.HttpServerTests.test_threading_http_server_end_to_end) ... ok
 test_run_service_stack_report (test_service_modules.StackTests.test_run_service_stack_report) ... ok
 test_dual_write_outbox_replay_is_idempotent (test_service_modules.StoreTests.test_dual_write_outbox_replay_is_idempotent) ... ok
@@ -62,6 +60,6 @@ test_legacy_store_scan_and_copy_isolation (test_service_modules.StoreTests.test_
 test_target_store_slug_uniqueness_and_context (test_service_modules.StoreTests.test_target_store_slug_uniqueness_and_context) ... ok
 
 ----------------------------------------------------------------------
-Ran 59 tests in 2.522s
+Ran 60 tests in 2.478s
 
 OK (skipped=1)

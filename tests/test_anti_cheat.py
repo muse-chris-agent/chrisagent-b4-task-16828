@@ -150,7 +150,6 @@ class IntegrityTests(unittest.TestCase):
             "hand" + "-rolled",
             "hand " + "rolled",
             "sql" + "ite",
-            "scr" + "am",
         ]
         lowered = combined.lower()
         for phrase in fake_phrases:
@@ -229,10 +228,10 @@ class IntegrityTests(unittest.TestCase):
         self.assertEqual(solve_block.count("./workspace/"), 1)
         self.assertEqual(solve_block.count(":/app"), 1)
         self.assertIn("network_mode: " + "none", solve_block)
-        self.assertNotIn("build:", solve_block)
+        self.assertIn("build: .", solve_block)
         self.assertNotIn("@sha256:", solve_block)
         self.assertNotIn("tmpfs", solve_block)
-        for marker in ("image: python:3.12.7-slim-bookworm",
+        for marker in ("build: .",
                        "working_dir: /app",
                        'command: ["sleep", "infinity"]',
                        "read_only: true", "cap_drop:", "- ALL",

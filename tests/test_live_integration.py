@@ -200,6 +200,12 @@ class LiveIntegrationTests(unittest.TestCase):
             "target_version": 1,
         }])
 
+        status, reconciled = self.http_json(
+            "POST", "/reconcile", {"migrated": [migrated]})
+        self.assertEqual(status, 200)
+        self.assertIs(reconciled["clean"], True)
+        self.assertEqual(reconciled["checksum_failures"], [])
+
         with self.pg_cursor() as cursor:
             cursor.execute(
                 "SELECT table_name FROM information_schema.tables "
@@ -319,6 +325,39 @@ class LiveIntegrationTests(unittest.TestCase):
             after_info = client.info("stats")
             after_commands = int(after_info["total_commands_processed"])
             self.assertGreater(after_commands, before_commands)
+
+
+
+class OfflineReconcileTests(unittest.TestCase):
+    """POST /migrate then POST /reconcile without live infra."""
+
+    def test_migrate_then_reconcile_is_clean(self):
+        import pathlib
+        import sys
+        root = pathlib.Path(__file__).resolve().parent.parent
+        app_dir = pathlib.Path(os.environ.get(
+            "APP_DIR", root / "workspace" / "verify-tenant-migration"))
+        if str(app_dir) not in sys.path:
+            sys.path.insert(0, str(app_dir))
+        import migrate as facade
+        from tenant_service.api_server import TenantApi
+        api = TenantApi(migration=facade, persistence_enabled=False)
+        records = [{
+            "tenant_id": "T-100", "name": "Cafe\u0301 Labs",
+            "plan": "business", "region": "US-EAST", "schema": 1,
+            "users": 4, "storage_mb": 2048, "addons": ["sso"],
+            "status": "active", "created_at": "2025-06-01T12:00:00+02:00",
+            "owner_email": "Ops@Example.Test",
+        }]
+        status, result = api.handle(
+            "POST", "/migrate", {"records": records, "now": NOW})
+        self.assertEqual(status, 200)
+        self.assertEqual(result["summary"]["migrated"], 1)
+        status, reconciled = api.handle(
+            "POST", "/reconcile", {"migrated": result["migrated"]})
+        self.assertEqual(status, 200)
+        self.assertIs(reconciled["clean"], True)
+        self.assertEqual(reconciled["checksum_failures"], [])
 
 
 if __name__ == "__main__":

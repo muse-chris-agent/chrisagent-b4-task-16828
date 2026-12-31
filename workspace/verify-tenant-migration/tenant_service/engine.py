@@ -65,7 +65,7 @@ def migrate_tenant(record, now=DEFAULT_NOW):
     result = {key: core[key] for key in output_keys() if key != "migration"}
     result["migration"] = {
         "from_version": version,
-        "steps": steps_for(version) if version != 3 else ["v2_to_v3"],
+        "steps": steps_for(version),
         "checksum": record_checksum(core),
     }
     return result

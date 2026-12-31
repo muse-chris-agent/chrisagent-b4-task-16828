@@ -17,8 +17,8 @@ dependencies. The Dockerfile installs that lock file for the api and verify
 services and packages the starter workspace, `db/init`, `fixtures`,
 and this instruction for those services. The compose stack runs
 Postgres 16.4, Redis 7.2, an API service, and a verify service on
-an internal bridge network. The solve service uses the plain
-python:3.12.7-slim-bookworm image with no build, is network
+an internal bridge network. The solve service builds from the repository Dockerfile so the
+requirements.lock dependencies are installed, is network
 isolated, runs read only as a non root user with all capabilities
 dropped, and mounts only the starter workspace.
 The pure migration contract functions are deterministic and offline.

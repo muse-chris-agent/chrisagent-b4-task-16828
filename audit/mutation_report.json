@@ -5,7 +5,7 @@
   "survived": [],
   "kill_rate": 1.0,
   "detection_rate": 1.0,
-  "duration_seconds": 282.264,
+  "duration_seconds": 278.184,
   "results": [
     {
       "mutant": "free_seat_limit",

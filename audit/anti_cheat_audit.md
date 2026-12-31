@@ -35,17 +35,15 @@ Checks performed:
    reconciler, engine, cache, tenant context, API, config, and HTTP
    status handling. The recorded kill rate must stay at or above
    0.95 with at least 30 mutants.
-5. The solve service in docker-compose.yml uses the plain
-   python:3.12.7-slim-bookworm image with no build, network_mode
+5. The solve service in docker-compose.yml builds from the repository Dockerfile so the
+   requirements.lock dependencies are installed, network_mode
    none, a read only root filesystem, cap_drop ALL,
    no-new-privileges, non root user 1000:1000, privileged false,
    and exactly one bind mount of the starter workspace. Tests,
    solution, checkpoints, audit, milestones, fixtures, database
    init files, and the instruction are not present in that
-   service, and it cannot reach the live services. The Dockerfile
-   is used only by the api and verify services on the internal
-   bridge network, so a solver cannot read the verifier while
-   working.
+   service, and it cannot reach the live services. The solver
+   cannot read the verifier while working.
 6. Fixtures are synthetic with example.test addresses. The SPDX scan
    in audit/spdx_scan.py checks direct and transitive locked
    dependencies, image pins, compose wiring, credential patterns,

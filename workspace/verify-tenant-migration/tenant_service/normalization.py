@@ -77,9 +77,7 @@ def parse_timestamp(value):
 
 def format_timestamp(value):
     """Render a timestamp for the v3 record."""
-    if isinstance(value, str) and "T" in value:
-        return value.strip()
-    return parse_timestamp(value).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return value.strip() if isinstance(value, str) else str(value)
 
 
 def normalize_features(raw):
@@ -95,4 +93,4 @@ def normalize_features(raw):
 
 def operator_label(text):
     """Collapse whitespace for operator facing labels and log lines."""
-    return _WHITESPACE.sub(" ", str(text).strip())
+    return str(text).strip()
